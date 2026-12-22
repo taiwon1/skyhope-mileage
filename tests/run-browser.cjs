@@ -166,7 +166,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261222-1');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261222-2');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -382,8 +382,13 @@ test('QR 발급·재발급·중복 스캔·승인·수동 출석 충돌·제외'
   assert.match(await page.innerText('#qr-queue'),/얼리버드 150P/);
   await page.evaluate(()=>window.__failNextWrite=true);
   await page.click('#qr-all');
+  assert.doesNotMatch(await page.innerText('#qr-batch-list'),/나학생/);
+  assert.equal(await page.inputValue('#qr-batch-list select'),'early');
+  await page.click('#qr-batch-save');
+  await page.locator('#qr-batch-status').filter({hasText:'1명 실패'}).waitFor();
   assert.equal(Object.keys(await state('attendanceQueue')).length,2);
-  await page.click('#qr-all');
+  await page.click('#qr-batch-save');
+  await page.waitForSelector('#qr-batch',{state:'hidden'});
   assert.deepEqual(Object.keys(await state('attendanceQueue')),['other']);
   assert.equal(await page.innerText('#class-roll .roll-row .present'),'가학생');
   await page.evaluate(()=>window.__db.replace('attendanceQueue',{}));
@@ -396,6 +401,9 @@ test('QR 발급·재발급·중복 스캔·승인·수동 출석 충돌·제외'
   await scan(card,'추가');
   await page.evaluate(()=>{window.__db.state.records.manual={date:'2026-08-30',name:'가학생',activity:'주일예배 출석',pts:100,createdAt:1};window.__db.emit();});
   await page.click('#qr-all');
+  await page.click('#qr-batch-save');
+  await page.locator('#qr-batch-status').filter({hasText:'건너뜀'}).waitFor();
+  await page.click('#qr-batch-close');
   assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-08-30').length,1);
   await page.fill('#qr-date','2026-08-23');
   await scan(card,'추가');
@@ -544,6 +552,60 @@ test('홈 이름으로 수동 출석, QR 승인, 동시 스캔 및 실패 재시
   await page.click('.roll-today');
   assert.equal(await page.innerText('#sunday-count'),'1명');
   assert.deepEqual(await state('attendanceQueue'),{});
+});
+
+test('홈 일괄처리 · 유형 수정, 보류, 추가 접수, 여러 명 승인',async()=>{
+  const before=await state('records'), students=await state('students'), viewport=page.viewportSize();
+  await role('admin');
+  try {
+    await page.setViewportSize({width:320,height:568});
+    await page.evaluate(()=>{
+      const db=window.__db,date='2026-09-13',queue={};
+      db.replace('records',{});
+      for (const [i,name] of ['가학생','나학생','다학생'].entries()) {
+        db.state.students[name]={...db.state.students['가학생'],name,qrVersion:'test'};
+        const key='activity-'+encodeURIComponent(JSON.stringify([name,date,'주일예배 출석','']));
+        queue[key]={name,date,token:null,qrVersion:'test',scanId:name,localTime:i?'10:01:00':'09:40:00',cutoff:'09:45'};
+      }
+      db.replace('attendanceQueue',queue);
+    });
+    await page.click('.roll-batch');
+    const first=page.getByLabel('가학생 출석 유형'),second=page.getByLabel('나학생 출석 유형');
+    assert.equal(await first.inputValue(),'early');
+    assert.equal(await second.inputValue(),'regular');
+    await first.selectOption('regular');
+    await page.click('#qr-batch-close');
+    assert.equal(Object.keys(await state('records')).length,0);
+    await page.click('.roll-batch');
+    assert.equal(await first.inputValue(),'early');
+    await second.selectOption('early');
+    await page.getByLabel('다학생 출석 유형').selectOption('hold');
+    assert.equal(await page.innerText('#qr-batch-save'),'2명 승인');
+    assert.ok(await page.locator('#qr-batch').evaluate(e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight+1));
+    await page.evaluate(()=>{
+      const db=window.__db;
+      db.state.students['라학생']={...db.state.students['가학생'],name:'라학생'};
+      db.state.attendanceQueue.late={...Object.values(db.state.attendanceQueue)[0],name:'라학생',scanId:'late'};
+      db.emit();
+    });
+    assert.equal(await page.locator('#qr-batch-list select').count(),3);
+    await page.click('#qr-batch-save');
+    await page.locator('#qr-batch-status').filter({hasText:'2명 승인 완료'}).waitFor();
+    const rows=Object.values(await state('records'));
+    assert.equal(rows.length,2);
+    assert.ok(rows.every(r=>r.earlybird && r.pts===190));
+    assert.equal(rows.find(r=>r.name==='나학생').scanTime,'10:01:00');
+    assert.deepEqual(Object.values(await state('attendanceQueue')).map(r=>r.name).sort(),['다학생','라학생']);
+  } finally {
+    await page.evaluate(({students,before})=>{
+      document.querySelector('#qr-batch').close();
+      window.__db.replace('attendanceQueue',{});
+      window.__db.replace('students',students);
+      window.__db.replace('records',before);
+    },{students,before});
+    await page.setViewportSize(viewport);
+    await role('teacher');
+  }
 });
 
 test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인증',async()=>{

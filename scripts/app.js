@@ -1,17 +1,17 @@
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261222-1";
-import { mayView } from "./settings.js?v=20261222-1";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick } from "./qr.js?v=20261222-1";
-import { studentList } from "./students.js?v=20261222-1";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261222-2";
+import { mayView } from "./settings.js?v=20261222-2";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261222-2";
+import { studentList } from "./students.js?v=20261222-2";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261222-1";
-import { startListener as startRecords  } from "./records.js?v=20261222-1";
-import { startListener as startStudents } from "./students.js?v=20261222-1";
-import { startListener as startNotices  } from "./notice.js?v=20261222-1";
-export { showAlert } from "./utils.js?v=20261222-1";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261222-2";
+import { startListener as startRecords  } from "./records.js?v=20261222-2";
+import { startListener as startStudents } from "./students.js?v=20261222-2";
+import { startListener as startNotices  } from "./notice.js?v=20261222-2";
+export { showAlert } from "./utils.js?v=20261222-2";
 
 // ── 탭 전환 ──────────────────────────────────────────────
 function showTab(id) {
@@ -95,6 +95,12 @@ function renderHome() {
     el.textContent=text;
     parent.append(el);
     return el;
+  }
+  if (pending.size) {
+    const batch=add(roll,"button",(all?"전체":"우리 반")+" 대기 "+pending.size+"명 일괄처리","roll-batch");
+    batch.type="button";
+    batch.setAttribute("aria-haspopup","dialog");
+    batch.onclick=()=>openBatch([...pending.values()]);
   }
   const head=add(roll,"div","","roll-head");
   if (selectedSunday) add(head,"button","최근 주일","roll-today").onclick=()=>selectSunday(recentSunday());

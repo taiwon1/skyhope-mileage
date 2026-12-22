@@ -1,8 +1,8 @@
-import { db } from "./firebase.js?v=20261222-1";
-import { createRecord,logChange } from "./history.js?v=20261222-1";
-import { policy,points } from "./settings.js?v=20261222-1";
-import { getStudent,studentList } from "./students.js?v=20261222-1";
-import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261222-1";
+import { db } from "./firebase.js?v=20261222-2";
+import { createRecord,logChange } from "./history.js?v=20261222-2";
+import { policy,points } from "./settings.js?v=20261222-2";
+import { getStudent,studentList } from "./students.js?v=20261222-2";
+import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261222-2";
 import { collection, doc, onSnapshot, query, where, getDocsFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -22,7 +22,7 @@ export function newToken() {
 }
 
 async function showPass(name, token, valid) {
-  const {default: generate} = await import("./qr-generator.js?v=20261222-1");
+  const {default: generate} = await import("./qr-generator.js?v=20261222-2");
   if (!valid()) return;
   const qr = generate(0,"M");
   qr.addData(prefix + token);
@@ -238,6 +238,87 @@ export function openQuick(name,date,scan,old) {
   modal.showModal();
 }
 
+// Review a fixed set of scan IDs. Later scans must wait for the next review.
+export function openBatch(rows) {
+  const modal=$("batch"), list=$("batch-list"), save=$("batch-save"), close=$("batch-close");
+  const status=$("batch-status"), date=rows[0]?.date, revision=policy.revision;
+  if (busy || modal.open || !staff() || !dateValid(date) || !rows.length) return;
+  stopCamera();
+  $("batch-info").textContent=date+" · "+(allClasses()?"전체 반":"우리 반")+" 대기 "+rows.length+"명";
+  list.replaceChildren();
+  close.textContent="취소";
+  save.hidden=false;
+  const items=rows.map(row=>{
+    const line=node("div"), info=node("div"), select=node("select");
+    const early=isEarly(row), result=node("small");
+    info.append(node("strong",row.name),node("small",scanTime(row)+" · "+(early?"얼리버드":"일반")));
+    if (allClasses()) info.append(node("small",getStudent(row.name)?.teacher || "반 미지정"));
+    select.setAttribute("aria-label",row.name+" 출석 유형");
+    select.add(new Option("얼리버드 "+points["얼리버드"]+"P","early"));
+    select.add(new Option("일반 "+points[activity]+"P","regular"));
+    select.add(new Option("승인 보류","hold"));
+    select.value=early?"early":"regular";
+    select.onchange=summary;
+    line.append(info,select,result);
+    list.append(line);
+    return {row,select,result,done:false};
+  });
+  function summary() {
+    const pending=items.filter(i=>!i.done);
+    const early=pending.filter(i=>i.select.value==="early").length;
+    const regular=pending.filter(i=>i.select.value==="regular").length;
+    status.textContent="얼리버드 "+early+"명 · 일반 "+regular+"명 · 보류 "+(pending.length-early-regular)+"명";
+    save.textContent=(early+regular)+"명 승인";
+    save.disabled=early+regular===0;
+  }
+  summary();
+  close.onclick=()=>modal.close();
+  modal.oncancel=e=>{if(busy)e.preventDefault();};
+  save.onclick=async()=>{
+    const selected=items.filter(i=>!i.done && i.select.value!=="hold");
+    if (busy || !selected.length || !staff()) return;
+    busy=save.disabled=close.disabled=true;
+    for (const i of items) i.select.disabled=true;
+    let saved=0, skipped=0, failed=0;
+    status.textContent="출석 기록 확인 중…";
+    try {
+      const already=await existing(date);
+      for (const [index,i] of selected.entries()) {
+        status.textContent="승인 중 "+(index+1)+" / "+selected.length;
+        try {
+          const added=await decide(i.row,false,already,i.select.value==="early",revision);
+          i.done=true;
+          i.result.textContent=added?"승인 완료":"이미 처리되었거나 요청이 변경됐어요.";
+          i.result.className="processed";
+          if (added) saved++; else skipped++;
+        } catch(error) {
+          failed++;
+          i.result.textContent=message(error);
+        }
+      }
+      close.textContent="닫기";
+      summary();
+      status.textContent=saved+"명 승인 완료"+(skipped?" · "+skipped+"명 건너뜀":"")+
+        (failed?" · "+failed+"명 실패":"");
+      if (failed) save.textContent=failed+"명 재시도";
+      if (!failed && !skipped && desk.open) {
+        feedback(status.textContent);
+        modal.close();
+      }
+      if (items.every(i=>i.done)) save.hidden=true;
+    } catch(error) {
+      summary();
+      status.textContent=message(error);
+    } finally {
+      busy=close.disabled=false;
+      for (const i of items) i.select.disabled=i.done;
+      render();
+    }
+  };
+  modal.showModal();
+  list.scrollTop=0;
+}
+
 async function approve(rows,remove=false) {
   if (busy || !rows.length || !staff()) return;
   const selected = rows.map(row=>({row,early:isEarly(row)}));
@@ -293,9 +374,8 @@ function render() {
   $("missing").querySelector("div").replaceChildren(...absent.map(s=>node("p",[s.name,s.grade,s.teacher].filter(Boolean).join(" · "))));
   const others=[...new Set(scoped.map(row=>row.date).filter(d=>d!==date))].sort().reverse();
   $("count").textContent=(!allClasses() && !window.authState.teacher) ? "담당 반 미지정" : "승인 대기 "+rows.length+"명";
-  $("all").textContent=allClasses() ? "전체 승인" : "우리 반 승인";
   $("all").disabled=busy || !rows.length || !dateValid(date);
-  $("all").onclick=()=>approve(rows);
+  $("all").onclick=()=>openBatch(rows);
   $("queue").replaceChildren();
   for (const row of rows) {
     const box=node("article"), title=node("div","","qr-line"), actions=node("div","","qr-line");
@@ -352,7 +432,7 @@ async function camera() {
   $("camera").textContent="카메라 중지";
   feedback("카메라 권한을 허용해주세요.");
   try {
-    await import("./qr-reader.js?v=20261222-1");
+    await import("./qr-reader.js?v=20261222-2");
     if (id!==cameraId) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
     if (id!==cameraId) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -393,7 +473,7 @@ async function upload() {
   $("upload").disabled=true;
   feedback("이미지 확인 중…");
   try {
-    await import("./qr-reader.js?v=20261222-1");
+    await import("./qr-reader.js?v=20261222-2");
     const image=new Image();
     image.src=url;
     await image.decode();

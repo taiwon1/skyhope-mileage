@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261222-1" />
-  <link rel="stylesheet" href="styles/account.css?v=20261222-1">
-  <link rel="stylesheet" href="styles/qr.css?v=20261222-1">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261222-1">
+  <link rel="stylesheet" href="styles/main.css?v=20261222-2" />
+  <link rel="stylesheet" href="styles/account.css?v=20261222-2">
+  <link rel="stylesheet" href="styles/qr.css?v=20261222-2">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261222-2">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -84,7 +84,7 @@
   <dialog id="invite" class="qr-window recovery">
     <h2>계정 초대</h2>
     <form>
-      <label>권한<select id="invite-role"><option value="student">학생</option><option value="teacher">교사</option><option value="manager">공통 관리자</option></select></label>
+      <label>권한<select id="invite-role"><option value="student">학생</option><option value="teacher">교사</option><option value="manager">교역자</option></select></label>
       <label>등록 학생 · 현재 담임<select id="invite-student"></select></label>
       <label>교직원 이름<input id="invite-name" maxlength="40"></label>
       <label>담당 반<select id="invite-class"></select></label>
@@ -199,6 +199,21 @@
     <a class="btn btn-primary" id="qr-download" download="SkyHope-QR.png">QR 이미지 저장</a>
     <button type="button" class="btn" id="qr-hide">닫기</button>
   </dialog>
+  <dialog id="qr-batch" class="qr-window" aria-labelledby="qr-batch-title">
+    <div>
+      <h2 id="qr-batch-title">출석 일괄처리</h2>
+      <p id="qr-batch-info"></p>
+    </div>
+    <div id="qr-batch-list"></div>
+    <footer>
+      <p id="qr-batch-status" role="status"></p>
+      <div>
+        <button type="button" class="btn" id="qr-batch-close">취소</button>
+        <button type="button" class="btn btn-primary" id="qr-batch-save">승인</button>
+      </div>
+    </footer>
+  </dialog>
+
   <dialog id="qr-quick" class="qr-window" aria-labelledby="qr-quick-title">
     <h2 id="qr-quick-title"></h2>
     <p id="qr-quick-info"></p>
@@ -240,7 +255,7 @@
     <video hidden id="qr-video" muted playsinline></video>
     <p id="qr-policy"></p>
     <p id="qr-feedback" role="status">스캔한 학생은 승인 전까지 점수가 적립되지 않습니다.</p>
-    <div class="qr-line"><h3 id="qr-count">승인 대기</h3><button id="qr-all" class="btn btn-primary" disabled>전체 승인</button></div>
+    <div class="qr-line"><h3 id="qr-count">승인 대기</h3><button id="qr-all" class="btn btn-primary" aria-haspopup="dialog" disabled>일괄처리</button></div>
     <div id="qr-queue"></div>
     <details id="qr-missing"><summary>출석 미등록 확인</summary><div></div></details>
     <details class="admin-only" id="qr-issue">
@@ -785,8 +800,8 @@
         <summary>학생 계정 관리</summary>
         <button id="invite-open" class="btn btn-primary">계정 초대</button>
         <div id="account-list"></div>
-        <h3>교사 · 공통 관리자</h3>
-        <p>교사는 본인 기록을 수정·삭제합니다. 공통 관리자는 모든 활동 기록과 일반 공지를 관리합니다.</p>
+        <h3>교사 · 교역자</h3>
+        <p>교사는 본인 기록을 수정·삭제합니다. 교역자는 모든 활동 기록과 일반 공지를 관리합니다.</p>
         <p>담당 반은 출석 입력의 기본 필터입니다. 교사는 전체 반을 조회하고 활동을 등록할 수 있습니다.</p>
         <div id="teacher-list"></div>
         <p role="alert" id="account-error"></p>
@@ -992,17 +1007,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261222-1"></script>
-  <script type="module" src="scripts/utils.js?v=20261222-1"></script>
-  <script type="module" src="scripts/students.js?v=20261222-1"></script>
-  <script type="module" src="scripts/records.js?v=20261222-1"></script>
-  <script type="module" src="scripts/summary.js?v=20261222-1"></script>
-  <script type="module" src="scripts/ranking.js?v=20261222-1"></script>
-  <script type="module" src="scripts/profile.js?v=20261222-1"></script>
-  <script type="module" src="scripts/notice.js?v=20261222-1"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261222-1"></script>
-  <script type="module" src="scripts/attendance.js?v=20261222-1"></script>
-  <script type="module" src="scripts/auth.js?v=20261222-1"></script>
+  <script type="module" src="scripts/firebase.js?v=20261222-2"></script>
+  <script type="module" src="scripts/utils.js?v=20261222-2"></script>
+  <script type="module" src="scripts/students.js?v=20261222-2"></script>
+  <script type="module" src="scripts/records.js?v=20261222-2"></script>
+  <script type="module" src="scripts/summary.js?v=20261222-2"></script>
+  <script type="module" src="scripts/ranking.js?v=20261222-2"></script>
+  <script type="module" src="scripts/profile.js?v=20261222-2"></script>
+  <script type="module" src="scripts/notice.js?v=20261222-2"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261222-2"></script>
+  <script type="module" src="scripts/attendance.js?v=20261222-2"></script>
+  <script type="module" src="scripts/auth.js?v=20261222-2"></script>
 
 </body>
 </html>

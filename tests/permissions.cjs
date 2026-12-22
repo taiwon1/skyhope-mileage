@@ -276,7 +276,7 @@ async function browserCheck(){
           if(role==='manager'){
             await page.click('#compose-shortcut');
             await page.fill('#notice-title','관리자 테스트');
-            await page.fill('#notice-content','공통 관리자 공지');
+            await page.fill('#notice-content','교역자 공지');
             await page.evaluate(()=>window.notice.add());
             report('manager general notice',(await db.collection('notices').where('title','==','관리자 테스트').get()).size,1);
             await page.evaluate(()=>window.app.showTab('record'));

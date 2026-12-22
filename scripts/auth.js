@@ -4,17 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261222-1";
-import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261222-1";
-import { init } from "./app.js?v=20261222-1";
-import { renderStats } from "./student-stats.js?v=20261222-1";
-import { setupStation } from "./station.js?v=20261222-1";
-import { setupIllustrations } from "./illustration.js?v=20261222-1";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261222-1";
-import { initYears } from "./history.js?v=20261222-1";
-import { watchSettings } from "./settings.js?v=20261222-1";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261222-1";
-import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261222-1";
+import { db } from "./firebase.js?v=20261222-2";
+import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261222-2";
+import { init } from "./app.js?v=20261222-2";
+import { renderStats } from "./student-stats.js?v=20261222-2";
+import { setupStation } from "./station.js?v=20261222-2";
+import { setupIllustrations } from "./illustration.js?v=20261222-2";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261222-2";
+import { initYears } from "./history.js?v=20261222-2";
+import { watchSettings } from "./settings.js?v=20261222-2";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261222-2";
+import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261222-2";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -164,7 +164,7 @@ onAuthStateChanged(auth, user => {
       return;
     }
     window.authState = { isAdmin: role === "admin", isTeacher: role !== "admin", isManager:role==="manager", teacher: assigned,
-      uid:user.uid, name:snapshot.data().name || (role === "admin" ? "최고관리자" : role==="manager" ? "관리자" : "교사") };
+      uid:user.uid, name:snapshot.data().name || (role === "admin" ? "최고관리자" : role==="manager" ? "교역자" : "교사") };
     if (assigned) {
       for (const id of ["stu-filter-teacher", "rec-filter-teacher"]) {
         byId(id).value = assigned;
@@ -173,8 +173,8 @@ onAuthStateChanged(auth, user => {
     }
     watchSettings(()=>{
       document.body.className = role === "manager" ? "teacher-mode manager-mode" : role + "-mode";
-      byId("staff-level").textContent = ({admin:"최고관리자",manager:"공통 관리자",teacher:"교사"})[role];
-      byId("staff-name").textContent=snapshot.data()?.name || user.displayName || (role==="admin"?"관리자님":"선생님");
+      byId("staff-level").textContent = ({admin:"최고관리자",manager:"교역자",teacher:"교사"})[role];
+      byId("staff-name").textContent=snapshot.data()?.name || user.displayName || (role==="admin"?"관리자님":role==="manager"?"교역자님":"선생님");
       if (role==="admin" && !snapshot.data()?.name) {
         byId("name-setup").hidden=false;
         byId("name-setup").onclick=()=>{byId("settings-open").click();byId("settings-display").focus();};
@@ -350,7 +350,7 @@ function classSelect(value = "") {
   return select;
 }
 
-const roleNames={student:"학생",teacher:"교사",manager:"공통 관리자"};
+const roleNames={student:"학생",teacher:"교사",manager:"교역자"};
 function roleSelect(role) {
   const select=element("select","");
   select.setAttribute("aria-label","계정 권한");
