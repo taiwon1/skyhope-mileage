@@ -3,10 +3,10 @@
  * 학생 프로필 모달 — 월별 추이 그래프 + 활동 이력
  */
 
-import { recordList } from "./records.js?v=20261222-2";
-import { studentList } from "./students.js?v=20261222-2";
-import {renderStats} from "./student-stats.js?v=20261222-2";
-import { escapeHTML, toLocalDate } from "./utils.js?v=20261222-2";
+import { recordList } from "./records.js?v=20261222-3";
+import { studentList } from "./students.js?v=20261222-3";
+import {renderStats} from "./student-stats.js?v=20261222-3";
+import { escapeHTML, toLocalDate } from "./utils.js?v=20261222-3";
 
 const ACTIVITY_COLOR = {
   "주일예배 출석": "#3457f5",
@@ -115,7 +115,16 @@ function open(name) {
     modal.querySelector(".profile-section-title").remove();
     modal.querySelector(".profile-chart-wrap").remove();
   }
-  modal.querySelector(".profile-close").onclick=close;
+  const dismiss=modal.querySelector(".profile-close");
+  dismiss.onclick=close;
+  if (window.authState?.isAdmin && stu.name) {
+    const edit=document.createElement("button");
+    edit.type="button";
+    edit.className="profile-edit";
+    edit.textContent="수정";
+    edit.onclick=()=>{close();window.students.openEditModal(name);};
+    dismiss.before(edit);
+  }
   modal.onclick=e=>{
     if(e.target!==modal)return;
     const box=modal.getBoundingClientRect();

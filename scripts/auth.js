@@ -4,17 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261222-2";
-import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261222-2";
-import { init } from "./app.js?v=20261222-2";
-import { renderStats } from "./student-stats.js?v=20261222-2";
-import { setupStation } from "./station.js?v=20261222-2";
-import { setupIllustrations } from "./illustration.js?v=20261222-2";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261222-2";
-import { initYears } from "./history.js?v=20261222-2";
-import { watchSettings } from "./settings.js?v=20261222-2";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261222-2";
-import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261222-2";
+import { db } from "./firebase.js?v=20261222-3";
+import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261222-3";
+import { init } from "./app.js?v=20261222-3";
+import { renderStats } from "./student-stats.js?v=20261222-3";
+import { setupStation } from "./station.js?v=20261222-3";
+import { setupIllustrations } from "./illustration.js?v=20261222-3";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261222-3";
+import { initYears } from "./history.js?v=20261222-3";
+import { watchSettings } from "./settings.js?v=20261222-3";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261222-3";
+import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261222-3";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();

@@ -67,14 +67,14 @@ body {
 /* ══════════════════════════════════════════
    모달
 ══════════════════════════════════════════ */
-#login-modal, #edit-modal {
+#login-modal {
   position: fixed; inset: 0;
   background: rgba(20,16,36,0.6);
   backdrop-filter: blur(8px);
   display: none; align-items: center; justify-content: center;
   z-index: 8000; padding: 20px;
 }
-#login-modal.show, #edit-modal.show { display: flex; }
+#login-modal.show { display: flex; }
 
 .modal-box {
   background: var(--white); border-radius: var(--radius-lg);
@@ -455,7 +455,6 @@ body.teacher-mode th.admin-only     { display: none !important; }
 .student-chip.chip-남:hover { border-color: #3b82f6; }
 .student-chip.chip-여 { border-color: #f9a8d4; background: #fdf2f8; }
 .student-chip.chip-여:hover { border-color: #ec4899; }
-.student-chip-info  { display: flex; flex-direction: column; gap: 2px; }
 .student-chip-name  { font-weight: 700; font-size: var(--text-sm); color: var(--purple); line-height: 1.3; }
 .student-chip-meta  { font-size: var(--text-xs); color: var(--text-sub); display: flex; align-items: center; gap: 4px; }
 

@@ -1,14 +1,11 @@
-import { kstToday } from "./utils.js?v=20261222-2";
+import { kstToday } from "./utils.js?v=20261222-3";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
- *
- * [수정] 수정/삭제 버튼을 항상 렌더하되 CSS admin-only 클래스로 제어
- *        → body.readonly 일 때 자동으로 숨김, 관리자 모드 전환 시 즉시 표시
  */
 
-import { db } from "./firebase.js?v=20261222-2";
-import { logChange } from "./history.js?v=20261222-2";
+import { db } from "./firebase.js?v=20261222-3";
+import { logChange } from "./history.js?v=20261222-3";
 import {
   collection,
   doc,
@@ -21,7 +18,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261222-2";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261222-3";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];
@@ -120,6 +117,7 @@ async function remove(name) {
     batch.delete(doc(db, "qrSecrets", name));
     docs.forEach((d) => erase(batch,d));
     await batch.commit();
+    return true;
   } catch (e) {
     alert("삭제 실패: " + e.message);
   }
@@ -137,12 +135,28 @@ function openEditModal(name) {
   document.getElementById("edit-grade").value = stu.grade || "";
   document.getElementById("edit-teacher").value = stu.teacher || "";
   document.getElementById("edit-error").style.display = "none";
-  document.getElementById("edit-modal").classList.add("show");
+  const modal=document.getElementById("edit-modal");
+  const del=document.getElementById("edit-delete");
+  del.onclick=async()=>{
+    if (modal.dataset.busy) return;
+    modal.dataset.busy="true";
+    const controls=modal.querySelectorAll("button,select");
+    controls.forEach(el=>el.disabled=true);
+    try {
+      if (await remove(name)) closeEditModal();
+    } finally {
+      controls.forEach(el=>el.disabled=false);
+      delete modal.dataset.busy;
+    }
+  };
+  modal.oncancel=e=>{if(modal.dataset.busy)e.preventDefault();};
+  modal.showModal();
+  modal.scrollTop=0;
 }
 
 // ── 수정 모달 닫기 ────────────────────────────────────────
 function closeEditModal() {
-  document.getElementById("edit-modal").classList.remove("show");
+  document.getElementById("edit-modal").close();
 }
 
 // ── 수정 저장 ─────────────────────────────────────────────
@@ -175,7 +189,6 @@ function applyFilter() {
 }
 
 // ── 학생 목록 렌더링 ──────────────────────────────────────
-// 수정/삭제 버튼은 항상 렌더, admin-only 클래스로 CSS가 제어
 function render() {
   const list = document.getElementById("student-list");
   const empty = document.getElementById("student-empty");
@@ -213,41 +226,42 @@ function render() {
         lastAttendMap[r.name] = r.date;
     });
 
-  list.innerHTML = Object.entries(grouped)
-    .map(
-      ([teacher, students]) => `
-    <div style="margin-bottom:24px">
-      <div style="font-size:12px;font-weight:800;color:var(--gray);
-                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">
-        ${teacher} · ${students.length}명
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px">
-        ${students
-          .map((s) => {
-            const lastDate = lastAttendMap[s.name];
-            const isAbsent = !lastDate || lastDate < oneMonthAgoStr;
-            const absentClass = isAbsent ? " chip-absent" : "";
-            const absentBadge = isAbsent
-              ? `<span class="absent-badge" title="${lastDate ? lastDate + " 마지막 출석" : "출석 기록 없음"}">장기 미출석</span>`
-              : "";
-            return `
-          <div class="student-chip${s.gender ? ` chip-${s.gender}` : ``}${absentClass}">
-            <div class="student-chip-info" onclick="window.profile.open('${s.name}')" style="cursor:pointer">
-              <span class="student-chip-name">${s.name} ${absentBadge}</span>
-              <span class="student-chip-meta">${s.grade || "학년 미지정"}</span>
-            </div>
-            <button class="btn btn-edit btn-sm admin-only"
-              onclick="window.students.openEditModal('${s.name}')">수정</button>
-            <button class="btn btn-danger btn-sm admin-only"
-              onclick="window.students.remove('${s.name}')">삭제</button>
-          </div>`;
-          })
-          .join("")}
-      </div>
-    </div>
-  `,
-    )
-    .join("");
+  const absent = s => !lastAttendMap[s.name] || lastAttendMap[s.name] < oneMonthAgoStr;
+  list.replaceChildren();
+  for (const [teacher, students] of Object.entries(grouped)) {
+    students.sort((a,b)=>Number(absent(a))-Number(absent(b)) || a.name.localeCompare(b.name,"ko"));
+    const group=document.createElement("section");
+    const title=document.createElement("h3");
+    title.textContent=teacher+" · "+students.length+"명";
+    const grid=document.createElement("div");
+    grid.className="class-students";
+    for (const s of students) {
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="student-chip";
+      button.setAttribute("aria-haspopup","dialog");
+      if (["남","여"].includes(s.gender)) button.classList.add("chip-"+s.gender);
+      const name=document.createElement("span");
+      name.className="student-chip-name";
+      name.textContent=s.name;
+      const meta=document.createElement("span");
+      meta.className="student-chip-meta";
+      meta.textContent=s.grade || "학년 미지정";
+      if (absent(s)) {
+        button.classList.add("chip-absent");
+        const badge=document.createElement("span");
+        badge.className="absent-badge";
+        badge.textContent="장기 미출석";
+        badge.title=lastAttendMap[s.name] ? lastAttendMap[s.name]+" 마지막 출석" : "출석 기록 없음";
+        meta.append(badge);
+      }
+      button.append(name,meta);
+      button.onclick=()=>window.profile.open(s.name);
+      grid.append(button);
+    }
+    group.append(title,grid);
+    list.append(group);
+  }
 }
 
 // ── 이름 드롭다운 업데이트 ───────────────────────────────

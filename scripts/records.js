@@ -4,7 +4,7 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { db } from "./firebase.js?v=20261222-2";
+import { db } from "./firebase.js?v=20261222-3";
 import {
   collection,
   doc,
@@ -16,11 +16,11 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261222-2";
-import { studentList } from "./students.js?v=20261222-2";
-import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261222-2";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261222-3";
+import { studentList } from "./students.js?v=20261222-3";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261222-3";
 
-import {points as POINTS} from "./settings.js?v=20261222-2";
+import {points as POINTS} from "./settings.js?v=20261222-3";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
@@ -295,11 +295,10 @@ async function add() {
 //  기록 목록 CRUD
 // ══════════════════════════════════════════════════════════
 
-async function remove(id) {
-  const original=recordList.find(r=>r._id===id);
+async function remove(id,original=recordList.find(r=>r._id===id)) {
   if (!canManage(original)) return;
   if (saving) { alert('등록을 저장 중입니다. 완료 후 삭제해주세요.'); return; }
-  if (!confirm("이 기록을 삭제할까요?")) return;
+  if (!confirm([original.name,original.date,original.activity,original.pts+"P"].join(" · ")+"\n이 기록을 삭제할까요?")) return;
   try {
     await runTransaction(db,async tx=>{
       const ref=doc(db,"records",id);
@@ -308,6 +307,7 @@ async function remove(id) {
       tx.delete(ref);
       logChange(tx,ref,current,null);
     });
+    return true;
   } catch (e) {
     alert("삭제 실패: " + e.message);
   }
@@ -482,6 +482,67 @@ function render() {
   renderPagination(totalPages);
 }
 
+const detailDialog=document.getElementById("record-detail");
+function openRecord(row) {
+  const actions=detailDialog.querySelector(".record-actions");
+  const student=detailDialog.querySelector(".record-student");
+  const close=detailDialog.querySelector(".record-close");
+  const fields=detailDialog.querySelector("dl");
+  close.onclick=()=>detailDialog.close();
+  student.textContent=row.name+" ›";
+  student.onclick=()=>{detailDialog.close();window.profile.open(row.name);};
+  detailDialog.querySelector(".record-score").textContent=Number(row.pts).toLocaleString("ko-KR")+"P";
+  fields.replaceChildren();
+  function add(label,value) {
+    if (!value) return;
+    const key=document.createElement("dt"), text=document.createElement("dd");
+    key.textContent=label;
+    text.textContent=value;
+    fields.append(key,text);
+  }
+  add("활동일",row.date);
+  add("활동",row.activity);
+  if (row.activity==="주일예배 출석") add("출석 유형",row.earlybird?"얼리버드":"일반 출석");
+  add("QR 스캔",row.scanTime);
+  add("세부 내용",row.etcName);
+  add("새친구",row.newcomerName);
+  add("작성자",row.authorName || "기존 기록");
+  if (Number.isFinite(row.createdAt) && row.createdAt>1e12)
+    add("등록 일시",new Date(row.createdAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}));
+  if (row.revision) add("수정 횟수",row.revision+"회");
+  actions.replaceChildren();
+  if (canManage(row)) {
+    const del=document.createElement("button");
+    del.className="btn record-delete";
+    del.textContent="삭제";
+    del.onclick=async()=>{
+      const controls=detailDialog.querySelectorAll("button");
+      controls.forEach(b=>b.disabled=true);
+      detailDialog.oncancel=e=>e.preventDefault();
+      try {
+        if (await remove(row._id,row)) detailDialog.close();
+      } finally {
+        controls.forEach(b=>b.disabled=false);
+        detailDialog.oncancel=null;
+      }
+    };
+    actions.append(del);
+    if (row.activity!=="새친구 전도") {
+      const change=document.createElement("button");
+      change.className="btn btn-primary";
+      change.textContent="수정";
+      change.onclick=()=>{
+        if (saving) return alert("저장이 끝난 뒤 수정해주세요.");
+        detailDialog.close();
+        edit(row);
+      };
+      actions.append(change);
+    }
+  }
+  detailDialog.showModal();
+  detailDialog.scrollTop=0;
+}
+
 function renderTable(pageData) {
   const tbody = document.getElementById("record-tbody");
   const empty = document.getElementById("record-empty");
@@ -500,26 +561,17 @@ function renderTable(pageData) {
     tbody.insertAdjacentHTML("beforeend",`
       <tr>
         <td class="date-cell"><span class="date-full">${r.date}</span><span class="date-short">${r.date.slice(5)}</span></td>
-        <td style="cursor:pointer">
+        <td>
           <strong style="color:${nameColor}">${escapeHTML(r.name)}</strong>
         </td>
-        <td><span class="badge ${BADGE[r.activity] || "badge-purple"}">${escapeHTML(r.activity)}</span>
+        <td><span class="badge ${BADGE[r.activity] || "badge-purple"}">${escapeHTML(r.activity)}${r.earlybird?'<span class="early-mark"> · 얼리버드</span>':""}</span>
           <small class="record-author">작성 · ${escapeHTML(r.authorName || "기존 기록")}</small></td>
         <td class="${detail==="-"&&!r.scanTime?"blank-detail":""}">${detail}${r.scanTime ? '<small class="record-author">QR '+escapeHTML(r.scanTime)+'</small>' : ""}</td>
-        <td><strong style="color:var(--purple)">${r.pts}P</strong></td>
-        <td></td>
+        <td><button type="button" class="record-open" aria-haspopup="dialog">${r.pts}P</button></td>
       </tr>`);
-    tbody.lastElementChild.cells[1].onclick=()=>window.profile.open(r.name);
-    if (canManage(r)) {
-      const cell=tbody.lastElementChild.lastElementChild;
-      for (const action of (r.activity==="새친구 전도" ? ["삭제"] : ["수정","삭제"])) {
-        const btn=document.createElement("button");
-        btn.className="btn btn-sm "+(action==="수정" ? "btn-edit" : "btn-danger");
-        btn.textContent=action;
-        btn.onclick=()=>action==="수정" ? edit(r) : remove(r._id);
-        cell.append(btn);
-      }
-    }
+    const tr=tbody.lastElementChild;
+    tr.querySelector(".record-open").setAttribute("aria-label",[r.name,r.date,r.activity,r.pts+"P","상세 보기"].join(" "));
+    tr.onclick=()=>openRecord(r);
   });
 }
 

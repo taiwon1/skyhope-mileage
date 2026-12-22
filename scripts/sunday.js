@@ -1,6 +1,6 @@
-import {db} from "./firebase.js?v=20261222-2";
+import {db} from "./firebase.js?v=20261222-3";
 import {doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import {toLocalDate} from "./utils.js?v=20261222-2";
+import {toLocalDate} from "./utils.js?v=20261222-3";
 
 const $=id=>document.getElementById("sun-"+id);
 const dialog=$("dialog");

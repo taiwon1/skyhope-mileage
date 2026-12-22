@@ -152,7 +152,7 @@ export function initInvites(){
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
   teacher.options[0].text="담임 없음";
   byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261222-2");
+    const {studentList}=await import("./students.js?v=20261222-3");
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){

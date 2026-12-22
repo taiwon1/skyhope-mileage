@@ -92,6 +92,7 @@ body :is(select,input:not([type=checkbox]),textarea){border:1px solid #dfe5ee;bo
 #accounts #teacher-list>div>select:nth-child(2){grid-column:1}
 #accounts #teacher-list>div>button:last-child{grid-column:2}
 body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
+#record-tbody .early-mark{display:none}
 @media(max-width:768px){
   main{padding:8px 18px calc(var(--mobile-nav-height) + var(--mobile-nav-bottom) + 28px)}
   header{padding:0 20px}
@@ -128,19 +129,19 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
   #tab-record .table-wrap{border:0;overflow:visible}
   #tab-record table,#record-tbody{display:block}
   #tab-record thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #record-tbody tr{display:grid;grid-template-columns:minmax(46px,auto) minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:12px 2px}
+  #record-tbody tr{display:grid;grid-template-columns:clamp(46px,14vw,68px) minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:15px clamp(12px,4vw,22px)}
   #tab-record #record-tbody td{padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;font-size:14px;min-width:0}
   #tab-record #record-tbody td:nth-child(1){grid-area:2/1;color:var(--text-sub);font-size:12px}
   #tab-record #record-tbody td:nth-child(2){grid-area:1/1;font-size:15px}
   #record-tbody td:nth-child(3){display:contents}
   #tab-record #record-tbody td .badge{grid-area:1/2;font-size:12px;justify-self:start;white-space:normal;border-radius:7px;padding:4px 7px;text-align:left}
   #record-tbody td:nth-child(3) small{grid-area:2/2;text-align:left;margin:0}
-  #tab-record #record-tbody td:nth-child(4){grid-area:3/1/4/3;display:flex;gap:6px;align-items:center;font-size:12px;color:#536686}
-  #tab-record #record-tbody td.blank-detail{display:none}
-  #tab-record #record-tbody td:nth-child(5){grid-area:1/3;text-align:right;font-size:16px}
-  #tab-record #record-tbody td:nth-child(6){grid-area:2/3/4/4;text-align:right}
-  #tab-record #record-tbody td .btn{font-size:13px;height:44px;min-width:44px;padding:0 7px;margin:0 0 0 4px;border-radius:12px}
-  #tab-record #record-tbody .btn-danger{color:#c13e50;background:#fff0f2}
+  #tab-record #record-tbody td:nth-child(4){display:none}
+  #tab-record #record-tbody td:nth-child(5){grid-area:1/3/3/4;text-align:right;font-size:16px}
+  #record-tbody tr{border-radius:12px}
+  #record-tbody .early-mark{display:inline;white-space:nowrap}
+  #tab-record #record-tbody .badge{word-break:keep-all}
+  #tab-record .top-actions{padding-inline:6px}
   #tab-record .step-label,.form-group>label,.filter-group>label{letter-spacing:-.02em}
   #tab-record .form-group>label,#tab-record .filter-group>label{font-size:13px}
   #tab-record .student-chip-grid label{font-size:clamp(12px,3.5vw,14px)}
@@ -159,9 +160,6 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
   .menu-list{padding:4px 24px}
   .student-chip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
   .student-chip-grid label{height:44px;justify-content:center;padding-inline:5px}
-  #student-list .student-chip{width:212px;height:68px}
-  #student-list .student-chip-info{flex:1;min-width:0}
-  #student-list .absent-badge{display:block;margin:0}
 }
 
 /* Sunday roster */
@@ -304,14 +302,6 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
   #input-newface .form-group{min-width:0;max-width:none!important}
   #tab-newcomer .form-group:has(#nc-name),#tab-newcomer .form-row:has(#nc-guide)>.btn,
   #tab-students .form-row:has(#in-student)>.btn{grid-column:1/-1;width:100%;min-height:46px}
-  #tab-students .student-chip-name{font-size:14px}
-  #tab-students .student-chip-meta{font-size:12px;color:#52617a}
-  #tab-students .student-chip .btn{font-size:13px;min-width:44px;padding-inline:7px}
-  #student-list div:has(>.student-chip){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,188px),1fr));gap:8px!important}
-  #tab-students .student-chip{min-width:0;width:100%;gap:5px;height:68px;padding:8px 10px 8px clamp(14px,10% - 5px,28px)}
-  #tab-students .student-chip-info{flex:1;overflow-wrap:anywhere}
-  #tab-students .absent-badge{display:block;margin:0;line-height:13px}
-  #tab-students .student-chip .btn{width:44px;height:44px;flex:none}
   #tab-notice .notice-card-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
   #tab-notice .notice-card-header>div:last-child{display:contents!important}
   #tab-notice .notice-card-title{white-space:normal;overflow-wrap:anywhere;word-break:keep-all;font-size:14px;line-height:1.45}
@@ -364,3 +354,38 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #qr-batch footer button{flex:1}
 #qr-batch footer .btn-primary{flex:2}
 @media(max-width:355px){#qr-batch-list>div{grid-template-columns:minmax(0,1fr) 146px}}
+
+#student-list section+section{margin-top:20px}
+#student-list h3{font-size:13px;color:#41516b;margin:0 0 8px;font-weight:700}
+.class-students{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#student-list .student-chip{
+  width:100%;min-width:0;min-height:58px;padding:8px clamp(10px,3.6vw,18px);
+  flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;
+  font-family:inherit;cursor:pointer;text-align:left;overflow-wrap:anywhere
+}
+#student-list .student-chip-name{font-size:15px;letter-spacing:-.025em}
+#student-list .chip-absent .student-chip-name{color:#59677d}
+#student-list .student-chip-meta{font-size:12px;color:#52617a;flex-wrap:wrap;line-height:16px}
+#student-list .absent-badge{font-size:11px;letter-spacing:-.04em;color:#657187;margin:0}
+.profile-top .profile-edit{margin-left:auto;margin-right:8px;border:0;border-radius:10px;background:#eef0f4;color:#445065;padding:0 16px;min-height:40px;font-size:14px;font-weight:650}
+#edit-modal{padding:0;width:min(92vw,360px);border-radius:22px}
+#edit-modal .modal-box{width:100%;padding:20px 20px 6px;box-shadow:none}
+#edit-modal .form-group label{margin:0}
+#edit-modal #edit-modal-name{margin-top:4px}
+#edit-modal .modal-actions button{flex:1}
+#edit-delete{display:block;width:100%;margin-top:16px;padding:14px 0;min-height:46px;background:transparent;border:0;border-top:1px solid #e5e9f1;color:#b53641;font-size:14px;font-weight:600}
+
+#record-tbody tr{cursor:pointer}
+#record-tbody tr:focus-within{outline:2px solid #5c7df9;outline-offset:-2px}
+#record-tbody .record-open{font:inherit;font-weight:750;padding:0;background:none;color:#3157e8;border:0;overflow-wrap:anywhere;max-width:6em}
+#record-detail{width:min(92vw,400px);padding:0}
+#record-detail .profile-top{position:sticky;top:0;background:white}
+.record-highlight{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f0f4ff;border-radius:14px;padding:10px 15px;margin:16px}
+.record-student{min-height:44px;background:none;border:none;color:#192641;font-size:18px;font-weight:700;padding:0;text-align:left;overflow-wrap:anywhere}
+.record-score{font-size:22px;color:#3157e8;font-weight:800;overflow-wrap:anywhere}
+#record-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 10px;margin:20px 22px 24px;font-size:14px}
+#record-detail dt{color:#63718a}
+#record-detail dd{color:#192641;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.record-actions:not(:empty){display:flex;gap:10px;padding:0 16px 18px}
+.record-actions .btn{flex:1}
+#record-detail .record-delete{background:#fff1f3;color:#ba2d40}
