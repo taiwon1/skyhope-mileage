@@ -9,7 +9,7 @@ try { playwright = require('playwright'); } catch {
 }
 const root = path.resolve(__dirname, '..');
 const seed = {
-  staff: {'test-admin':{role:'admin'},'test-teacher':{role:'teacher'}},
+  staff: {'test-admin':{role:'admin'},'test-teacher':{role:'teacher',teacher:'박태원T'}},
   students: { '가학생': { name:'가학생',gender:'남',grade:'1학년',teacher:'박태원T' }, '나학생': { name:'나학생',gender:'여',grade:'2학년',teacher:'김하늘T' } },
   records: { old:{name:'가학생',date:'2025-12-28',activity:'대표기도',pts:300,createdAt:1}, current:{name:'가학생',date:'2026-09-06',activity:'주일예배 출석',pts:100,createdAt:2} },
   newcomers: { visitor:{name:'새학생',grade:'1학년',gender:'남',guide:'가학생',week1:'2026-08-09',week2:'2026-08-23',week3:null,week4:null,graduated:false,createdAt:1} },
@@ -20,20 +20,112 @@ const test = (name, fn) => cases.push({name,fn});
 let page;
 async function tab(name) { await page.evaluate(n=>window.app.showTab(n),name); }
 async function role(name) {
-  if(await page.evaluate(()=>window.authState.isAdmin||window.authState.isTeacher)) await page.evaluate(()=>window.auth.toggleMode());
-  if(name !== 'readonly') { await page.evaluate(()=>window.auth.toggleMode()); await page.locator('#admin-pw-input').fill(name==='admin'?'admin-test-fixture':'teacher-test-fixture'); await page.evaluate(()=>window.auth.tryLogin()); }
-  await page.waitForTimeout(30);
+  if (await page.evaluate(()=>window.__testAuth.currentUser)) {
+    await page.evaluate(()=>{
+      sessionStorage.setItem('mock-data',JSON.stringify(window.__db.state));
+      sessionStorage.setItem('mock-writes',String(window.__writeCount));
+    });
+    await Promise.all([page.waitForEvent('load'),page.locator('.logout:visible').dispatchEvent('click')]);
+    await page.waitForFunction(()=>window.__testAuth && !window.__testAuth.currentUser);
+  }
+  if (name === 'readonly') return;
+  const admin = name === 'admin';
+  await page.fill('#account-id',admin ? 'sky@skyhope.example' : 'tc@skyhope.example');
+  await page.fill('#admin-pw-input',admin ? 'sky-test-fixture' : 'tc-test-fixture');
+  await page.click('#login-submit');
+  await page.waitForFunction(()=>document.body.dataset.view==='staff' && window.students && document.querySelector('#record-tbody tr'));
+  await page.waitForTimeout(60);
 }
 async function fill(values) { await page.evaluate(values=>{for(const [id,v] of Object.entries(values))document.getElementById(id).value=v},values); }
 async function state(name) { return page.evaluate(n=>window.__db.state[n]||{},name); }
 async function writes() { return page.evaluate(()=>window.__writeCount||0); }
 test('기존 test.html 전체',async()=>{const p=await page.context().newPage();await p.goto(base+'/test.html');await p.evaluate(()=>runAll());assert.equal(await p.locator('#s-fail').innerText(),'실패 0');console.log('  '+await p.locator('#s-pass').innerText());await p.close()});
-test('초기 기록/학생 로드 및 잘못된 비밀번호',async()=>{assert.equal(await page.locator('#record-tbody tr').count(),2);await page.evaluate(()=>window.auth.toggleMode());await page.locator('#admin-pw-input').fill('wrong');await page.evaluate(()=>window.auth.tryLogin());assert.equal(await page.locator('#login-error').isVisible(),true);assert.equal(await page.evaluate(()=>window.authState.isAdmin),false);await page.evaluate(()=>window.auth.closeModal())});
+test('로그인 전 명단 미조회 및 잘못된 비밀번호',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  if (process.env.TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.TEST_ARTIFACT_DIR,'login.png')});
+  assert.equal(await page.locator('#record-tbody tr').count(),0);
+  await page.fill('#account-id','wrong');
+  await page.fill('#admin-pw-input','wrong');
+  await page.click('#login-submit');
+  assert.match(await page.innerText('#entry-error'),/확인/);
+});
+test('초대 전용 로그인, 기존 대기 계정 승인, 본인만 조회 및 연결 해제',async()=>{
+  assert.equal(await page.locator('#switch-entry').count(),0);
+  await page.evaluate(()=>window.__db.replace('accounts',{'test-student':{name:'가학생',status:'pending'}}));
+  await page.fill('#account-id','student1');
+  await page.fill('#admin-pw-input','student-test');
+  await page.click('#login-submit');
+  await page.waitForSelector('#check-code');
+  assert.equal(await page.locator('#my-list > div').count(),0);
+  await role('admin');
+  await tab('students');
+  await page.click('#accounts summary');
+  await page.click('#account-list button:text("승인")');
+  assert.equal((await state('students'))['가학생'].accountUid,'test-student');
+  await role('readonly');
+  await page.evaluate(()=>window.__db.state.records.private={name:'나학생',date:'2026-09-06',activity:'대표기도',pts:300});
+  await page.fill('#account-id','student1');
+  await page.fill('#admin-pw-input','student-test');
+  await page.click('#login-submit');
+  await page.waitForSelector('#my-list > div');
+  assert.equal(await page.locator('#my-list > div').count(),1);
+  assert.match(await page.innerText('#my-count'),/1회/);
+  assert.match(await page.innerText('#my-total'),/100P/);
+  if (process.env.TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.TEST_ARTIFACT_DIR,'personal.png')});
+  await page.evaluate(()=>delete window.__db.state.records.private);
+  await role('admin');
+  await tab('students');
+  await page.click('#accounts summary');
+  await page.evaluate(()=>window.__db.replace('accounts',{...window.__db.state.accounts,'replacement':{name:'가학생',status:'pending'}}));
+  await page.click('#account-list button:text("계정 교체")');
+  assert.equal((await state('students'))['가학생'].accountUid,'replacement');
+  assert.equal((await state('accounts'))['test-student'],undefined);
+  assert.equal((await state('accounts')).replacement.status,'approved');
+  await page.click('#account-list button:text("연결 해제")');
+  assert.equal((await state('students'))['가학생'].accountUid,null);
+  await page.evaluate(()=>window.__db.replace('accounts',{newstaff:{name:'시험교사',status:'pending'}}));
+  await page.selectOption('#account-list [aria-label="계정 권한"]','teacher');
+  await page.selectOption('#account-list [aria-label="담당 반"]','박태원T');
+  await page.click('#account-list button:text("교사 지정")');
+  assert.equal((await state('staff')).newstaff.teacher,'박태원T');
+  const teacherRow=page.locator('#teacher-list > div').filter({hasText:'시험교사'});
+  await teacherRow.getByLabel('담당 반').selectOption('황인혁T');
+  await teacherRow.getByLabel('계정 권한').selectOption('manager');
+  await teacherRow.getByText('변경 저장').click();
+  assert.equal((await state('staff')).newstaff.role,'manager');
+  assert.equal((await state('staff')).newstaff.teacher,'황인혁T');
+  await teacherRow.getByLabel('계정 권한').selectOption('student');
+  await teacherRow.getByText('변경 저장').click();
+  assert.equal((await state('staff')).newstaff,undefined);
+  await role('readonly');
+  await page.setViewportSize({width:1280,height:800});
+});
+test('모바일 홈 권한별 메뉴와 주일 출석 바로가기', async()=>{
+  await page.setViewportSize({width:390,height:844});
+  for (const permission of ['teacher','admin']) {
+    await role(permission);
+    assert.equal(await page.locator('#tab-home').isVisible(),true);
+    assert.equal(await page.locator('.home-action:visible').count(), permission==='admin'?8:7);
+    assert.equal(await page.locator('.bottom-tab:visible').count(),5);
+    await page.click('#quick-attend');
+    assert.equal(await page.inputValue('#in-activity'),'주일예배 출석');
+    assert.equal(await page.inputValue('#in-date'),'2026-09-13');
+    await page.click('.bottom-tab[data-tab="home"]');
+    await page.click('.home-action[data-tab="newcomer"]');
+    assert.ok(await page.isVisible('#tab-newcomer'));
+    if (permission==='admin') {
+      await page.click('.bottom-tab[data-tab="home"]');
+      await page.click('#quick-accounts');
+      assert.ok(await page.isVisible('#account-list'));
+    }
+  }
+  await page.setViewportSize({width:1280,height:800});
+});
 for(const r of ['readonly','teacher','admin']) {
-  test(r+' 모든 탭 조회 및 입력 화면 권한',async()=>{await role(r);for(const t of ['newcomer','record','summary','attend','ranking','students','notice']){await tab(t);assert.equal(await page.locator('#tab-'+t).isVisible(),(t==='attend'&&r==='readonly')||(['summary','ranking'].includes(t)&&r!=='admin')?false:true);for(const e of await page.locator('#tab-'+t+' .admin-only').all())assert.equal(await e.isVisible(),r==='admin');}await tab('record');assert.equal(await page.locator('.record-input-card').isVisible(),r!=='readonly');await tab('ranking');await page.evaluate(()=>window.profile.open('가학생'));assert.equal(await page.locator('#profile-modal').isVisible(),true);await page.evaluate(()=>window.profile.close())});
+  test(r+' 모든 탭 조회 및 입력 화면 권한',async()=>{await role(r);if(r==='readonly'){assert.equal(await page.locator('main').isVisible(),false);return;}for(const t of ['newcomer','record','summary','attend','ranking','students','notice']){await tab(t);assert.equal(await page.locator('#tab-'+t).isVisible(),(t==='attend'&&r==='readonly')?false:true);for(const e of await page.locator('#tab-'+t+' .admin-only').all())assert.equal(await e.isVisible(),r==='admin');}await tab('record');assert.equal(await page.locator('.record-input-card').isVisible(),r!=='readonly');await tab('ranking');await page.evaluate(()=>window.profile.open('가학생'));assert.equal(await page.locator('#profile-modal').isVisible(),true);await page.evaluate(()=>window.profile.close())});
   if(r!=='admin') test(r+' 관리자 저장 함수 직접 호출 차단',async()=>{await role(r);const before=await writes();await fill({'edit-student-name':'가학생','edit-gender':'여','edit-grade':'3학년','edit-teacher':'김하늘T','stamp-date-input':'2026-08-30'});await page.evaluate(async()=>{const m=document.getElementById('stamp-modal');m.dataset.id='visitor';m.dataset.week='3';await window.students.saveEdit();await window.newcomer.saveStamp();await window.students.add();await window.students.remove('가학생');await window.newcomer.add();await window.newcomer.remove('visitor');await window.newcomer.confirmGraduate();await window.notice.add();await window.notice.addNewcomer();await window.notice.remove('notice1');await window.records.remove('current');if(!window.authState.isTeacher)await window.records.add()});assert.equal(await writes(),before)});
 }
-test('등반 카드 로그인/로그아웃 즉시 권한 갱신',async()=>{await role('readonly');await tab('newcomer');assert.equal(await page.locator('.stamp-open').count(),0);await role('admin');assert.equal(await page.locator('.stamp-open').count(),1);await role('readonly');assert.equal(await page.locator('.nc-delete-btn').count(),0)});
+test('등반 카드 로그인/로그아웃 즉시 권한 갱신',async()=>{await role('readonly');await tab('newcomer');assert.equal(await page.locator('.stamp-open').count(),0);await role('admin');await tab('newcomer');assert.equal(await page.locator('.stamp-open').count(),1);await role('readonly');assert.equal(await page.locator('.nc-delete-btn').count(),0)});
 test('공지 4개 페이지 이동 및 권한 전환',async()=>{await role('admin');await tab('notice');assert.equal(await page.locator('#notice-list .notice-card').count(),3);await page.locator('#notice-pagination button').filter({hasText:/^2$/}).click();assert.equal(await page.locator('#notice-list .notice-card').count(),1)});
 test('연간 초기화: 랭킹·프로필·월별 누적에서 전년도 제외',async()=>{await tab('ranking');await page.evaluate(()=>window.ranking.setAll());assert.match(await page.locator('#ranking-list').innerText(),/100P/);assert.doesNotMatch(await page.locator('#ranking-list').innerText(),/400P/);await page.evaluate(()=>window.profile.open('가학생'));assert.match(await page.locator('.profile-total').innerText(),/100P/);await page.evaluate(()=>window.profile.close());await tab('summary');await fill({'sel-month':'2026-09'});await page.evaluate(()=>window.summary.render());assert.doesNotMatch(await page.locator('#summary-tbody').innerText(),/400P/)});
 test('교사 얼리버드/일반 전체선택 상호 배제',async()=>{await role('teacher');await tab('record');await fill({'in-activity':'주일예배 출석'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAttendGroup('early',true);window.records.toggleAttendGroup('normal',true)});assert.equal(await page.locator('input[name="cb-early"]:checked').count(),0)});
@@ -54,8 +146,8 @@ test('교사·관리자 일반/얼리버드 출석은 월~토 수동 날짜 입�
   }
 });
 
-test('교사 출석 저장 및 재등록 중복 방지',async()=>{await role('teacher');await tab('record');await fill({'in-date':'2026-09-13','in-activity':'주일예배 출석'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAttendGroup('normal',true)});await page.evaluate(()=>Promise.all([window.records.add(),window.records.add()]));let rec=Object.values(await state('records')).filter(r=>r.date==='2026-09-13');assert.equal(rec.length,2);assert.equal(rec.reduce((s,r)=>s+r.pts,0),200);await page.evaluate(()=>{window.records.toggleAttendGroup('normal',true)});await page.evaluate(()=>window.records.add());assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-09-13').length,2)});
-test('출석 실패는 전체 롤백, 재시도 성공',async()=>{await role('teacher');await tab('record');await fill({'in-date':'2026-08-30','in-activity':'주일예배 출석'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAttendGroup('normal',true);window.__failNextWrite=true});const before=await state('records');await page.evaluate(()=>window.records.add());assert.deepEqual(await state('records'),before);await page.evaluate(()=>window.records.add());assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-08-30').length,2)});
+test('교사 출석 저장 및 재등록 중복 방지',async()=>{await role('teacher');await tab('record');await fill({'in-date':'2026-09-13','in-activity':'주일예배 출석'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAttendGroup('normal',true)});await page.evaluate(()=>Promise.all([window.records.add(),window.records.add()]));let rec=Object.values(await state('records')).filter(r=>r.date==='2026-09-13');assert.equal(rec.length,1);assert.equal(rec.reduce((s,r)=>s+r.pts,0),100);await page.evaluate(()=>{window.records.toggleAttendGroup('normal',true)});await page.evaluate(()=>window.records.add());assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-09-13').length,1)});
+test('출석 실패는 전체 롤백, 재시도 성공',async()=>{await role('teacher');await tab('record');await fill({'in-date':'2026-08-30','in-activity':'주일예배 출석'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAttendGroup('normal',true);window.__failNextWrite=true});const before=await state('records');await page.evaluate(()=>window.records.add());assert.deepEqual(await state('records'),before);await page.evaluate(()=>window.records.add());assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-08-30').length,1)});
 test('기타 활동 정수 검증 및 교사 등록',async()=>{await role('teacher');await tab('record');await fill({'in-date':'2026-09-13','in-activity':'기타 활동','in-etc-name':'봉사, 준비','in-etc-pts':'1.5'});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAll(true)});const before=await writes();await page.evaluate(()=>window.records.add());assert.equal(await writes(),before);await fill({'in-etc-pts':'20'});await page.evaluate(()=>window.records.add());assert.equal(Object.values(await state('records')).filter(r=>r.activity==='기타 활동').length,2)});
 test('수동 새친구 전도 지급 차단',async()=>{await role('teacher');await tab('record');await page.evaluate(()=>{const s=document.getElementById('in-activity');if(![...s.options].some(o=>o.value==='새친구 전도'))s.add(new Option('새친구 전도','새친구 전도'));s.value='새친구 전도';window.records.onActivityChange()});await fill({'in-newcomer-select':'가학생','in-referrer-select':'나학생'});const before=await writes();await page.evaluate(()=>window.records.add());assert.equal(await writes(),before)});
 test('학생 수정, 신규 등록, 중복 등록, 삭제',async()=>{await role('admin');await tab('students');await page.evaluate(()=>window.students.openEditModal('가학생'));await fill({'edit-grade':'3학년'});await page.evaluate(()=>window.students.saveEdit());assert.equal((await state('students'))['가학생'].grade,'3학년');await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});await page.evaluate(()=>window.students.add());assert.ok((await state('students'))['다학생']);await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});const before=await writes();await page.evaluate(()=>window.students.add());assert.equal(await writes(),before);await page.evaluate(()=>window.students.remove('다학생'));assert.equal((await state('students'))['다학생'],undefined)});
@@ -64,7 +156,7 @@ test('등반 실패 롤백·재시도·중복 방지·4주차 출석',async()=>{
 test('필터 결과가 없으면 CSV 전체 유출 없음',async()=>{await role('admin');await tab('record');await fill({'rec-filter-month':'2020-01'});await page.evaluate(()=>window.records.applyFilter());const downloads=[];page.on('download',d=>downloads.push(d));await page.evaluate(()=>window.records.exportCSV());await page.waitForTimeout(50);assert.equal(downloads.length,0);await page.evaluate(()=>window.records.resetFilter())});
 test('모바일 320/375/390/768, 데스크톱 1024: 탭·월 선택·스탬프',async()=>{await role('teacher');await page.evaluate(()=>window.__db.replace('newcomers',{visitor:{name:'새학생',grade:'1학년',gender:'남',guide:'없음',week1:'2026-08-09',week2:'2026-08-23',graduated:false,createdAt:1}}));for(const width of [320,375,390,768,1024]){await page.setViewportSize({width,height:850});await tab('newcomer');const boxes=await page.locator('.nc-stamps .stamp').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {y:r.y,right:r.right}}));assert.equal(boxes.length,4);assert.equal(new Set(boxes.map(b=>b.y)).size,1);assert.ok(boxes.every(b=>b.right<=width));await tab('attend');await page.evaluate(()=>window.attendance.clickMonth(null));await page.locator('.att-month-button').filter({hasText:/^1월/}).click();assert.equal(await page.locator('.att-month-button').filter({hasText:/^1월/}).getAttribute('aria-pressed'),'true');assert.ok(await page.locator('.att-month-button').evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));await page.locator('.att-month-button').filter({hasText:'올해 전체'}).click();assert.equal(await page.locator('.att-month-button').filter({hasText:'올해 전체'}).getAttribute('aria-pressed'),'true');for(const t of ['record','summary','ranking','students','notice']){await tab(t);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),t+' overflow '+width)}}});
 let base;
-test('각 일반 활동 포인트, 필터, 정산 펼침, 기록 삭제',async()=>{await role('teacher');await tab('record');for(const [activity,pts] of [['금요기도회 참석',50],['주일예배 찬양팀 섬김',50],['주일예배 안내팀 섬김',30],['대표기도',300]]){await fill({'in-date':'2026-09-13','in-activity':activity});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAll(true)});await page.evaluate(()=>window.records.add());const rec=Object.values(await state('records')).filter(r=>r.activity===activity&&r.date==='2026-09-13');assert.equal(rec.length,3);assert.ok(rec.every(r=>r.pts===pts))}await fill({'rec-filter-activity':'대표기도','rec-filter-month':'2026-09'});await page.evaluate(()=>window.records.applyFilter());assert.equal(await page.locator('#record-tbody tr').count(),3);await page.evaluate(()=>window.records.resetFilter());await role('admin');await tab('summary');await page.evaluate(()=>window.summary.toggleRow('가학생'));assert.equal(await page.locator('.sum-detail-row').count(),1);await role('admin');const before=Object.keys(await state('records')).length;await page.evaluate(()=>window.records.remove('current'));assert.equal(Object.keys(await state('records')).length,before-1)});
+test('각 일반 활동 포인트, 필터, 정산 펼침, 기록 삭제',async()=>{await role('teacher');await tab('record');for(const [activity,pts] of [['금요기도회 참석',50],['주일예배 찬양팀 섬김',50],['주일예배 안내팀 섬김',30],['대표기도',300]]){await fill({'in-date':'2026-09-13','in-activity':activity});await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAll(true)});await page.evaluate(()=>window.records.add());const rec=Object.values(await state('records')).filter(r=>r.activity===activity&&r.date==='2026-09-13');assert.equal(rec.length,3);assert.ok(rec.every(r=>r.pts===pts))}await fill({'rec-filter-teacher':'','rec-filter-activity':'대표기도','rec-filter-month':'2026-09'});await page.evaluate(()=>window.records.applyFilter());assert.equal(await page.locator('#record-tbody tr').count(),3);await page.evaluate(()=>window.records.resetFilter());await role('admin');await tab('summary');await page.evaluate(()=>window.summary.toggleRow('가학생'));assert.equal(await page.locator('.sum-detail-row').count(),1);await role('admin');const before=Object.keys(await state('records')).length;await page.evaluate(()=>window.records.remove('current'));assert.equal(Object.keys(await state('records')).length,before-1)});
 test('공지 작성·문자열 안전 표시·삭제·빈 페이지',async()=>{await role('admin');await tab('notice');await fill({'notice-title':'<b>공지</b>','notice-content':'<img src=x onerror="window.injected=true">\n둘째 줄'});await page.evaluate(()=>window.notice.add());await page.evaluate(()=>window.notice.goPage('notice',1));assert.equal(await page.locator('#notice-list img').count(),0);assert.ok((await page.locator('#notice-list').innerText()).includes('<img'));const notices=await state('notices');const id=Object.keys(notices).find(k=>notices[k].title==='<b>공지</b>');assert.ok(id);await page.evaluate(id=>window.notice.remove(id),id);assert.equal((await state('notices'))[id],undefined);await page.evaluate(()=>window.__db.replace('notices',{}));assert.equal(await page.locator('#notice-pagination button').count(),0)});
 test('환영 게시물 작성·숨김 실패 후 유지·성공 시 활동 유지',async()=>{await role('admin');await tab('notice');await fill({'newcomer-name':'환영학생','newcomer-date':'2026-09-13'});await page.evaluate(()=>window.notice.addNewcomer());assert.equal(await page.locator('#newface-list .newface-card').count(),1);await page.evaluate(()=>{window.__db.state.records.welcome={name:'환영친구',newcomerName:'환영친구',isNewcomer:true,activity:'새친구 전도',date:'2026-09-13',pts:1000,createdAt:1};window.__db.state.records.guide={name:'가학생',newcomerName:'환영친구',isNewcomer:false,activity:'새친구 전도',date:'2026-09-13',pts:1000,createdAt:1};window.__db.emit()});assert.equal(await page.locator('#newface-list .newface-card').count(),2);await page.evaluate(()=>window.__failNextWrite=true);await page.evaluate(()=>window.notice.remove('welcome','record'));assert.equal(await page.locator('#newface-list .newface-card').count(),2);await page.evaluate(()=>window.notice.remove('welcome','record'));assert.equal(await page.locator('#newface-list .newface-card').count(),1);assert.ok((await state('records')).welcome)});
 test('새친구 신규·중복·삭제 및 인도자 없는 등반',async()=>{await role('admin');await tab('newcomer');await fill({'nc-name':'혼자학생','nc-grade':'1학년','nc-gender':'여','nc-guide':'없음','nc-week1':'2026-08-09'});await page.evaluate(()=>Promise.all([window.newcomer.add(),window.newcomer.add()]));assert.equal(Object.values(await state('newcomers')).filter(n=>n.name==='혼자학생').length,1);const nc=await state('newcomers');const id=Object.keys(nc).find(k=>nc[k].name==='혼자학생');await page.evaluate(id=>{Object.assign(window.__db.state.newcomers[id],{week2:'2026-08-16',week3:'2026-08-23',week4:'2026-08-30'});window.__db.emit();window.newcomer.openGraduateModal(id)},id);await fill({'grad-teacher-select':'박태원T'});await page.evaluate(()=>window.newcomer.confirmGraduate());const rewards=Object.values(await state('records')).filter(r=>r.newcomerName==='혼자학생');assert.equal(rewards.length,1);assert.equal(rewards[0].pts,1000);await page.evaluate(()=>window.newcomer.remove('visitor'));assert.equal((await state('newcomers')).visitor,undefined)});
@@ -74,7 +166,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261107-1');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261219-2');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -113,14 +205,14 @@ test('학생 출석 현황 접근 차단 및 로그아웃 즉시 숨김',async()
     await page.evaluate(()=>window.attendance.openModal('all','전체'));
     await role('readonly');assert.equal(await page.locator('#tab-attend').isVisible(),false);
     assert.equal(await page.locator('#att-modal').isVisible(),false);
-    assert.equal(await page.locator('#tab-record').isVisible(),true);
+    assert.equal(await page.locator('#tab-record').isVisible(),false);
   }
 });
 test('기기별 로그인 유지·새 탭 복원·로그아웃 동기화',async()=>{
   for(const permission of ['teacher','admin']) {
     await role('readonly');await page.evaluate(()=>document.getElementById('remember-login').checked=true);
     await role(permission);
-    assert.ok(await page.evaluate(()=>localStorage.getItem('skyhope.staff-session.v1')));
+    assert.ok(await page.evaluate(()=>localStorage.getItem('test-user')));
     const other=await page.context().newPage();
     await other.goto(base+'/index.html');
     await other.waitForFunction(p=>window.authState?.[p],permission==='admin'?'isAdmin':'isTeacher');
@@ -128,20 +220,20 @@ test('기기별 로그인 유지·새 탭 복원·로그아웃 동기화',async(
     await role('readonly');
     await other.waitForFunction(()=>!window.authState.isAdmin&&!window.authState.isTeacher);
     await other.close();
-    assert.equal(await page.evaluate(()=>localStorage.getItem('skyhope.staff-session.v1')),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('test-user')),null);
   }
 });
 test('로그인 유지 미선택은 현재 탭에서만 복원',async()=>{
   await role('readonly');await page.evaluate(()=>document.getElementById('remember-login').checked=false);await role('teacher');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('skyhope.staff-session.v1')),null);
-  assert.ok(await page.evaluate(()=>sessionStorage.getItem('skyhope.staff-session.v1')));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('test-user')),null);
+  assert.ok(await page.evaluate(()=>sessionStorage.getItem('test-user')));
   const other=await page.context().newPage();await other.goto(base+'/index.html');
   await other.waitForFunction(()=>window.authState);assert.equal(await other.evaluate(()=>window.authState.isTeacher),false);await other.close();
   await role('readonly');
 });
 
 test('구형 새친구 자동 환영 복구: 인도자 제외·소급 출석 보완·명시 기록 우선',async()=>{
-  const original=await state('records'), notices=await state('notices');
+  await role('admin');const original=await state('records'), notices=await state('notices');
   try {
     await page.evaluate(()=>{
       window.__db.replace('notices',{});
@@ -162,13 +254,13 @@ test('구형 새친구 자동 환영 복구: 인도자 제외·소급 출석 보
   } finally {await page.evaluate(r=>window.__db.replace('records',r),original);await page.evaluate(n=>window.__db.replace('notices',n),notices);}
 });
 
-test('최종 정산: 학생·교사 합계 및 CSV 차단, 관리자 조회 후 로그아웃 정리',async()=>{
+test('최종 정산: 학생 합계 차단·교사 조회 및 CSV 차단, 관리자 조회 후 로그아웃 정리',async()=>{
   for(const permission of ['readonly','teacher','admin']) {
     await role(permission);await tab('record');
-    for(const target of ['summary','ranking']) {await tab(target);assert.equal(await page.locator('#tab-'+target).isVisible(),permission==='admin');}
+    for(const target of ['summary','ranking']) {await tab(target);assert.equal(await page.locator('#tab-'+target).isVisible(),permission!=='readonly');}
     await page.evaluate(()=>window.profile.open('가학생'));
-    assert.equal(await page.locator('.profile-total').count(),permission==='admin'?1:0);
-    assert.equal(await page.locator('.profile-activity-bars').count(),permission==='admin'?1:0);
+    assert.equal(await page.locator('.profile-total').count(),permission!=='readonly'?1:0);
+    assert.equal(await page.locator('.profile-activity-bars').count(),permission!=='readonly'?1:0);
     await page.evaluate(()=>window.profile.close());
     if(permission!=='admin') {
       const dialogs=[];const handler=d=>dialogs.push(d.message());page.on('dialog',handler);
@@ -203,35 +295,418 @@ test('저장 중 관리자 삭제 차단·로그아웃 시 미확정 저장 거�
   const before=await writes();const id=Object.keys(await state('records'))[0];
   await page.evaluate(id=>window.records.remove(id),id);assert.equal(await writes(),before);
   await role('readonly');
-  await page.evaluate(async()=>{window.__releaseTransaction();await window.__pendingSave;window.__transactionGate=null});
+  assert.equal(await page.locator('main').isVisible(),false);
   assert.equal(await writes(),before);assert.equal(await page.locator('#record-save-button').isEnabled(),true);
-  await role('teacher');assert.equal(await page.locator('input[name="stu-cb"]:checked').count(),1);
+  await role('teacher');assert.equal(await page.locator('input[name="stu-cb"]:checked').count(),0);
 });
-test('모바일 정산 메뉴 숨김·체크박스 크기·관리자 재로그인 조회 복구',async()=>{
+test('모바일 교사 정산 메뉴·체크박스 크기·관리자 재로그인 조회 복구',async()=>{
   for(const width of [320,375,390,768,1024]) {
-    await page.setViewportSize({width,height:850});await role('teacher');await tab('record');
-    for(const name of ['summary','ranking'])assert.equal(await page.locator('.bottom-tab[data-tab="'+name+'"]').isVisible(),false);
-    await role('readonly');await page.evaluate(()=>window.auth.toggleMode());
+    await page.setViewportSize({width,height:850});await role('teacher');await tab('home');
+    for(const name of ['summary','ranking'])assert.equal(await page.locator('.home-action[data-tab="'+name+'"]').isVisible(),true);
+    await role('readonly');
     const box=await page.locator('#remember-login').boundingBox();assert.equal(box.width,20);assert.equal(box.height,20);
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.evaluate(()=>window.auth.closeModal());
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   await role('admin');await tab('summary');assert.ok(await page.locator('#summary-tbody .sum-row').count()>0);
   await tab('ranking');assert.ok((await page.locator('#ranking-list').innerText()).length>0);
 });
 
+test('모바일 학생 선택 3열·전체 선택 동일 크기 및 제목 새로고침',async()=>{
+ await role('teacher');await tab('record');
+ await page.evaluate(students=>window.__db.replace('students',students),seed.students);
+ for(const activity of ['대표기도','주일예배 출석']) {
+  await fill({'in-activity':activity});await page.evaluate(()=>window.records.onActivityChange());
+  for(const width of [320,375,390,430]) {
+   await page.setViewportSize({width,height:850});
+   for(const grid of await page.locator('.student-chip-grid:visible').all()) {
+    const sizes=await grid.locator('label').evaluateAll(es=>es.slice(0,3).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}));
+    assert.equal(sizes.length,activity==='주일예배 출석'?2:3);assert.equal(new Set(sizes.map(r=>r.y)).size,1);
+    assert.ok(sizes.every(r=>Math.abs(r.w-sizes[0].w)<1&&r.h===44));
+   }
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+ }
+ await Promise.all([page.waitForEvent('load'),page.locator('.header-refresh').click()]);
+ assert.ok(await page.locator('.header-refresh').count());
+});
+
+test('QR 발급·재발급·중복 스캔·승인·수동 출석 충돌·제외',async()=>{
+  await role('admin');
+  await page.evaluate(seed=>{
+    window.__db.replace('activityLog',{});
+    window.__db.replace('students',seed.students);
+    window.__db.replace('records',seed.records);
+  },seed);
+  await page.click('#qr-open');
+  await page.click('#qr-issue summary');
+  await page.selectOption('#qr-roster','가학생');
+  async function pass(button){
+    await page.click(button);
+    await page.waitForSelector('#qr-image');
+    const bytes=Buffer.from((await page.getAttribute('#qr-download','href')).split(',')[1],'base64');
+    await page.click('#qr-hide');
+    return {name:'card.png',mimeType:'image/png',buffer:bytes};
+  }
+  async function scan(file,expected){
+    await page.setInputFiles('#qr-file',file);
+    await page.waitForFunction(text=>document.querySelector('#qr-feedback').textContent.includes(text),expected);
+  }
+  const old=await pass('#qr-show');
+  const card=await pass('#qr-renew');
+  await scan(old,'만료');
+  await page.clock.setFixedTime(new Date('2026-09-14T00:59:59.999Z'));
+  await scan(card,'추가');
+  await page.clock.setFixedTime(new Date('2026-09-14T01:00:00.000Z'));
+  await scan(card,'이미 승인 대기');
+  assert.equal(Object.keys(await state('attendanceQueue')).length,1);
+  assert.equal(Object.keys(await state('records')).length,2);
+  await page.click('#qr-close');
+  await page.evaluate(()=>{window.__db.state.staff['test-teacher'].teacher='박태원T'});
+  await role('teacher');
+  await page.evaluate(()=>{
+    const db=window.__db;
+    db.state.attendanceQueue.other={...Object.values(db.state.attendanceQueue)[0],name:'나학생'};
+    db.emit();
+  });
+  await page.locator('.my-class button.pending').waitFor();
+  assert.match(await page.innerText('.roll-head + .my-class button.pending'),/가학생.*승인/s);
+  assert.equal(await page.innerText('.roll-row span.pending'),'나학생');
+  assert.match(await page.innerText('.roll-head'),/승인 대기 2/);
+  assert.match(await page.innerText('#qr-open'),/1/);
+  await page.click('.roll-row span.pending');
+  assert.equal(await page.isVisible('#qr-quick'),false);
+  await page.click('#qr-open');
+  assert.doesNotMatch(await page.innerText('#qr-queue'),/나학생/);
+  assert.equal(await page.isVisible('#qr-issue'),false);
+  assert.match(await page.innerText('#qr-queue'),/09:59:59/);
+  assert.match(await page.innerText('#qr-queue'),/얼리버드 150P/);
+  await page.evaluate(()=>window.__failNextWrite=true);
+  await page.click('#qr-all');
+  assert.equal(Object.keys(await state('attendanceQueue')).length,2);
+  await page.click('#qr-all');
+  assert.deepEqual(Object.keys(await state('attendanceQueue')),['other']);
+  assert.equal(await page.innerText('#class-roll .roll-row .present'),'가학생');
+  await page.evaluate(()=>window.__db.replace('attendanceQueue',{}));
+  assert.equal(Object.keys(await state('attendanceQueue')).length,0);
+  assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-09-13'&&r.earlybird&&r.pts===150).length,1);
+  await scan(card,'이미 출석');
+  await page.fill('#qr-date','2026-09-06');
+  await scan(card,'이미 출석');
+  await page.fill('#qr-date','2026-08-30');
+  await scan(card,'추가');
+  await page.evaluate(()=>{window.__db.state.records.manual={date:'2026-08-30',name:'가학생',activity:'주일예배 출석',pts:100,createdAt:1};window.__db.emit();});
+  await page.click('#qr-all');
+  assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-08-30').length,1);
+  await page.fill('#qr-date','2026-08-23');
+  await scan(card,'추가');
+  assert.match(await page.innerText('#qr-queue'),/10:00:00/);
+  assert.match(await page.innerText('#qr-queue'),/일반 100P/);
+  await page.getByText('제외',{exact:true}).click();
+  assert.equal(Object.keys(await state('attendanceQueue')).length,0);
+  await page.fill('#qr-date','2026-08-24');
+  await scan(card,'출석할 주일');
+  assert.equal(Object.keys(await state('attendanceQueue')).length,0);
+  await page.fill('#qr-date','2026-08-23');
+  await scan(card,'추가');
+  await page.click('#qr-queue article .btn-primary');
+  assert.equal(Object.values(await state('records')).filter(r=>r.date==='2026-08-23'&&!r.earlybird&&r.pts===100).length,1);
+  await page.click('#qr-close');
+  await page.evaluate(()=>{delete window.__db.state.staff['test-teacher'].teacher});
+  await role('teacher');
+  assert.equal(await page.locator('.roll-row').count(),2);
+  assert.equal(await page.locator('.roll-row button').count(),0);
+  await page.click('.roll-row span.absent');
+  assert.equal(await page.isVisible('#qr-quick'),false);
+  await page.click('#qr-open');
+  assert.equal(await page.isDisabled('#qr-all'),true);
+  await page.click('#qr-close');
+  await page.evaluate(()=>{window.__db.state.staff['test-teacher'].teacher='박태원T'}); await role('teacher');
+});
+
+test('교사 본인 작성 기록만 변경, 관리자 연도별 활동 이력',async()=>{
+  assert.equal(await page.isVisible('#year-open'),false);
+  await tab('record');
+  const mine=page.locator('#record-tbody tr').filter({hasText:'09-13'});
+  assert.match(await mine.innerText(),/작성 · 교사/);
+  assert.equal(await page.locator('#record-tbody tr').filter({hasText:'09-06'}).locator('button').count(),0);
+  await mine.getByText('수정',{exact:true}).click();
+  await page.fill('#change-date','2026-09-06');
+  await page.click('#record-changes [type=submit]');
+  assert.match(await page.innerText('#change-status'),/이미/);
+  await page.fill('#change-date','2026-09-13');
+  await page.selectOption('#change-early','normal');
+  await page.click('#record-changes [type=submit]');
+  assert.match(await mine.innerText(),/100P/);
+  await mine.getByText('삭제',{exact:true}).click();
+  assert.equal(await mine.count(),0);
+  await role('admin');
+  await page.click('#year-open');
+  await page.waitForSelector('#year-log article');
+  assert.match(await page.innerText('#year-log'),/교사 · 수정/);
+  assert.match(await page.innerText('#year-log'),/교사 · 삭제/);
+  await page.selectOption('#year-select','2025');
+  assert.match(await page.innerText('#year-stats'),/300P/);
+  await page.click('#year-close');
+});
+
+test('운영 설정과 교사 배점, 교직원 전용 정산 및 과거 점수 유지',async()=>{
+  await role('admin');
+  const previous=await state('records');
+  await page.click('#settings-open');
+  await page.fill('#settings-cutoff','09:45');
+  await page.fill('#settings-points input[name="수련회 참여"]','550');
+  await page.fill('#settings-points input[name="얼리버드"]','190');
+  assert.equal(await page.locator('#settings-ranking').count(),0);
+  await page.click('#settings-save');
+  await page.getByText('저장했습니다. 기존 기록의 점수는 유지됩니다.').waitFor();
+  await page.click('#settings-close');
+  assert.deepEqual(await state('records'),previous);
+  await role('teacher');
+  assert.equal(await page.isVisible('#settings-open'),false);
+  assert.equal(await page.isVisible('.home-action[data-tab=ranking]'),true);
+  assert.equal(await page.isVisible('.home-action[data-tab=summary]'),true);
+  await page.click('#qr-open');
+  assert.match(await page.innerText('#qr-policy'),/09:45.*190P/);
+  await page.click('#qr-close');
+  await tab('record');
+  await fill({'in-date':'2026-09-12','in-activity':'수련회 참여'});
+  await page.evaluate(()=>{window.records.onActivityChange();window.records.toggleAll(true)});
+  await page.evaluate(()=>window.records.add());
+  const added=Object.values(await state('records')).filter(r=>r.activity==='수련회 참여');
+  assert.equal(added.length,2);
+  assert.ok(added.every(r=>r.pts===550));
+  assert.deepEqual(await state('boards'),{});
+  await page.evaluate(()=>window.__db.replace('system',{settings:{...window.__db.state.system.settings,revision:2,ranking:false,summary:true}}));
+  await tab('home');
+  assert.equal(await page.isVisible('.home-action[data-tab=ranking]'),true);
+  assert.equal(await page.isVisible('.home-action[data-tab=summary]'),true);
+});
+
+test('홈 이름으로 수동 출석, QR 승인, 동시 스캔 및 실패 재시도',async()=>{
+  await role('admin');
+  await page.evaluate(()=>{
+    const db=window.__db;
+    db.state.staff['test-teacher'].teacher='박태원T';
+    db.replace('records',{old:db.state.records.old});
+    db.replace('attendanceQueue',{});
+  });
+  await role('teacher');
+  const red=page.locator('.roll-row button.absent').first();
+  const buttons=page.locator('#qr-quick-actions button');
+  await red.click();
+  await page.click('#qr-quick-close');
+  await red.click();
+  await page.evaluate(()=>window.__failNextWrite=true);
+  await buttons.last().click();
+  await page.waitForFunction(()=>!document.querySelector('#qr-quick-close').disabled);
+  assert.equal(await red.count(),1);
+  await buttons.last().click();
+  await page.waitForSelector('.roll-row .present');
+  const record=async()=>Object.values(await state('records')).filter(r=>r.date==='2026-09-13');
+  assert.equal((await record()).length,1);
+  assert.equal((await record())[0].pts,100);
+  assert.equal((await record())[0].authorUid,'test-teacher');
+  const reset=()=>page.evaluate(()=>window.__db.replace('records',{old:window.__db.state.records.old}));
+  await reset();
+  await red.click();
+  await buttons.first().click();
+  await page.waitForSelector('.roll-row .present');
+  assert.equal((await record())[0].pts,190);
+  await reset();
+  await red.click();
+  await page.evaluate(()=>{
+    const name='가학생',date='2026-09-13';
+    const key='activity-'+encodeURIComponent(JSON.stringify([name,date,'주일예배 출석','']));
+    window.__db.replace('attendanceQueue',{[key]:{name,date,token:null,qrVersion:window.__db.state.students[name].qrVersion,scanId:'test',localTime:'09:55:00',cutoff:'09:45'}});
+  });
+  await buttons.first().click();
+  await page.locator('#qr-quick-status').filter({hasText:'QR이 접수'}).waitFor();
+  assert.equal((await record()).length,0);
+  await page.click('#qr-quick-close');
+  await page.click('.roll-row button.pending');
+  assert.match(await buttons.first().innerText(),/일반 출석/);
+  await buttons.last().click();
+  await page.waitForSelector('.roll-row .present');
+  assert.equal((await record())[0].scanTime,'09:55:00');
+  assert.equal((await record())[0].pts,190);
+  await page.click('.my-class button.present');
+  await buttons.first().click();
+  await page.waitForSelector('#qr-quick',{state:'hidden'});
+  assert.equal((await record()).length,1);
+  assert.equal((await record())[0].pts,100);
+  assert.equal((await record())[0].scanTime,'09:55:00');
+  await page.click('#roll-prev');
+  assert.equal(await page.inputValue('#roll-date'),'2026-09-06');
+  assert.equal(await page.innerText('#sunday-count'),'0명');
+  await page.click('#qr-open');
+  assert.equal(await page.inputValue('#qr-date'),'2026-09-06');
+  await page.click('#qr-close');
+  await page.click('.roll-today');
+  assert.equal(await page.innerText('#sunday-count'),'1명');
+  assert.deepEqual(await state('attendanceQueue'),{});
+});
+
+test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인증',async()=>{
+  await page.setViewportSize({width:820,height:1180});
+  await page.evaluate(async()=>{
+    const {default:generate}=await import('/scripts/qr-generator.js');
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d');
+    canvas.width=canvas.height=500;
+    window.displayCard=token=>{
+      const qr=generate(0,'M');
+      qr.addData('skyhope:1:'+token);qr.make();
+      const size=qr.getModuleCount();
+      ctx.fillStyle='white';ctx.fillRect(0,0,500,500);
+      ctx.fillStyle='black';
+      for(let i=0;i<size;i++)for(let j=0;j<size;j++)
+        if(qr.isDark(i,j))ctx.fillRect(250-size*5+j*10,250-size*5+i*10,10,10);
+    };
+    navigator.mediaDevices.getUserMedia=async()=>{
+      const stream=canvas.captureStream(10);
+      window.displayCard('a'.repeat(32));
+      return stream;
+    };
+    window.__db.replace('records',{});
+    window.__db.replace('students',{'가학생':{name:'가학생',qrToken:null,qrVersion:'a'},'나학생':{name:'나학생',qrToken:null,qrVersion:'b'}}); window.__db.replace('qrSecrets',{'가학생':{token:'a'.repeat(32),version:'a'},'나학생':{token:'b'.repeat(32),version:'b'}});
+  });
+  await page.click('#qr-open');
+  await page.click('#station-start');
+  await page.locator('#station-result').filter({hasText:'가학생'}).waitFor();
+  assert.equal(await page.isVisible('main'),false);
+  assert.equal(await page.isVisible('#qr-desk'),false);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#station-result',{state:'hidden'});
+  await page.waitForTimeout(500);
+  assert.equal(await page.isVisible('#station-result'),false);
+  await page.evaluate(()=>window.displayCard('b'.repeat(32)));
+  await page.locator('#station-result').filter({hasText:'나학생'}).waitFor();
+  assert.equal(Object.keys(await state('attendanceQueue')).length,2);
+  assert.equal(Object.keys(await state('records')).length,0);
+  await page.setViewportSize({width:1180,height:820});
+  await page.reload();
+  await page.waitForSelector('#station');
+  assert.equal(await page.isVisible('main'),false);
+  await page.click('#station-exit');
+  await page.fill('#station-form input','wrong');
+  await page.click('#station-form [type=submit]');
+  await page.locator('#station-form p').filter({hasText:'못했어요'}).waitFor();
+  assert.equal(await page.isVisible('main'),false);
+  await page.fill('#station-form input','student-test');
+  await page.click('#station-form [type=submit]');
+  await page.waitForSelector('main');
+  assert.equal(await page.isVisible('#station'),false);
+});
+
+test('관리자 재인증 후 임시 비밀번호 발급, 닫기와 변경 전용 로그인',async()=>{
+  await page.setViewportSize({width:360,height:780});
+  await role('admin');
+  await page.evaluate(()=>window.__db.replace('accounts',{testing:{name:'가학생',status:'approved'}}));
+  await page.click('#quick-accounts');
+  await page.click('#account-list button:text("비밀번호 초기화")');
+  await page.fill('#issue-password form input','wrong');
+  await page.click('#issue-password [type=submit]');
+  await page.waitForSelector('#issue-password [role=status]:not(:empty)');
+  assert.equal(await page.isVisible('#issue-password input[readonly]'),false);
+  await page.fill('#issue-password form input','student-test');
+  await page.click('#issue-password [type=submit]');
+  await page.waitForSelector('#issue-password input[readonly]');
+  assert.match(await page.inputValue('#issue-password input[readonly]'),/^SH-.{24}$/);
+  assert.match(await page.innerText('#issue-expiry'),/한국 시간/);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.__copy=v}}}));
+  await page.click('#copy-password');
+  assert.equal(await page.evaluate(()=>window.__copy),await page.inputValue('#issue-password input[readonly]'));
+  await page.click('#issue-password .recovery-close');
+  await page.waitForFunction(()=>!document.querySelector('#issue-password input[readonly]').value);
+  await role('readonly');
+  await page.fill('#account-id','teststudent');
+  await page.fill('#admin-pw-input',' SH-'+'x'.repeat(24)+' ');
+  await page.click('#login-submit');
+  await page.locator('#redeem-password input').first().fill('new-password-test');
+  await page.locator('#redeem-password input').last().fill('different-password');
+  await page.click('#redeem-password [type=submit]');
+  await page.locator('#redeem-password [role=status]').filter({hasText:'똑같이'}).waitFor();
+  await page.locator('#redeem-password input').last().fill('new-password-test');
+  await page.click('#redeem-password [type=submit]');
+  await page.locator('#entry-error').filter({hasText:'새 비밀번호로'}).waitFor();
+  assert.equal(await page.isVisible('main'),false);
+  assert.equal(await page.inputValue('#admin-pw-input'),'');
+});
+
+test('학년도 전환 미리보기, 취소, 명단 변경, 졸업과 재승인 차단',async()=>{
+  await role('admin');
+  await page.evaluate(()=>{
+    window.__db.replace('students',{가람:{name:'가람',grade:'1학년'},나래:{name:'나래',grade:'2학년'},다온:{name:'다온',grade:'3학년'},라온:{name:'라온'}});
+    window.__db.replace('attendanceQueue',{});
+  });
+  const before=await writes(),records=await state('records');
+  await page.click('#year-open');
+  await page.click('#year-preview summary');
+  await page.locator('#year-count').filter({hasText:'확인 필요'}).waitFor();
+  assert.ok(await page.isDisabled('#year-review'));
+  await page.evaluate(()=>{delete window.__db.state.students.라온;window.__db.emit()});
+  await page.click('#year-review');
+  await page.fill('#year-code','2026');
+  assert.ok(await page.isDisabled('#year-approve'));
+  await page.click('#year-cancel');
+  await page.click('#year-review');
+  await page.fill('#year-code','2027');
+  await page.evaluate(()=>{window.__db.state.students.나래.teacher='김담임';window.__db.emit()});
+  assert.ok(await page.isHidden('#year-confirm'));
+  assert.equal(await writes(),before);
+  assert.equal((await state('students')).다온.grade,'3학년');
+  await page.click('#year-review');
+  await page.fill('#year-code','2027');
+  await page.click('#year-approve');
+  await page.locator('#year-status').filter({hasText:'전환 완료'}).waitFor();
+  assert.deepEqual(await state('students'),{가람:{name:'가람',grade:'2학년',qrToken:null},나래:{name:'나래',grade:'3학년',teacher:'김담임',qrToken:null}});
+  assert.deepEqual(await state('records'),records);
+  assert.ok(await page.isDisabled('#year-review'));
+  await page.click('#year-close');
+});
+
+test('주일 요약 표시, 최고관리자 초대 링크와 첫 비밀번호',async()=>{
+  await role('admin');
+  await page.evaluate(()=>window.__db.replace('sundayReports',{'2026-09-13':{count:1,total:2,early:1,regular:0,absent:[{teacher:'담임',name:'나래'}],visitors:1,joined:0}}));
+  await page.click('#sun-open');
+  await page.locator('#sun-result').filter({hasText:'담임 · 나래'}).waitFor();
+  await page.click('#sun-close');
+  await page.click('#quick-accounts');
+  await page.click('#invite-open');
+  await page.selectOption('#invite-student','가람');
+  await page.fill('#invite-login','newstudent');
+  await page.fill('#invite-auth','student-test');
+  await page.click('#invite [type=submit]');
+  await page.waitForSelector('#invite-url');
+  const link=await page.inputValue('#invite-url');
+  assert.ok(link.includes('#invite=newstudent.'));
+  await page.click('#invite .recovery-close');
+  await role('readonly');
+  await page.goto(base+'/test.html');
+  await page.goto(base+'/index.html'+new URL(link).hash);
+  await page.waitForSelector('#redeem-password[open]');
+  assert.equal(new URL(page.url()).hash,'');
+  assert.equal(await page.inputValue('#account-id'),'newstudent');
+  await page.locator('#redeem-password input').first().fill('new-password-test');
+  await page.locator('#redeem-password input').last().fill('new-password-test');
+  await page.click('#redeem-password [type=submit]');
+  await page.waitForSelector('#redeem-password',{state:'hidden'});
+  assert.equal(await page.isVisible('main'),false);
+});
 (async()=>{
- const server=http.createServer((req,res)=>{const file=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return}try{res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');let body=fs.readFileSync(file);if(file.endsWith(path.join('scripts','auth.js'))){let i=0;body=body.toString().replace(/"[a-f0-9]{64}"/g,()=>JSON.stringify(require('node:crypto').createHash('sha256').update(['admin-test-fixture','teacher-test-fixture'][i++]).digest('hex')))}res.end(body)}catch{res.writeHead(404).end()}});
+ const server=http.createServer((req,res)=>{const file=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return}try{res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');let body=fs.readFileSync(file);res.end(body)}catch{res.writeHead(404).end()}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
  let browser;let failed=0;const errors=[];
  try {
   browser=await playwright.chromium.launch({headless:true,channel:process.env.TEST_BROWSER_CHANNEL||'msedge'});
   const context=await browser.newContext({timezoneId:'Asia/Seoul'});
   context.setDefaultTimeout(5000);
-  await context.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base))return route.continue();if(url.includes('firebase-firestore.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'firestore-mock.js'),'utf8')});if(url.includes('firebase-auth.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'auth-mock.js'),'utf8')});if(url.includes('firebase-app.js'))return route.fulfill({contentType:'application/javascript',body:'export const initializeApp=()=>({});'});return route.abort()});
-  await context.addInitScript(s=>{window.__seed=s;window.__writeCount=0},seed);
+  await context.route('**/firebase-functions.js',route=>route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'functions-mock.js'),'utf8')}));
+  await context.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base))return route.continue();if(url.includes("firebase-functions.js"))return route.fallback();if(url.includes('firebase-firestore.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'firestore-mock.js'),'utf8')});if(url.includes('firebase-auth.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'auth-mock.js'),'utf8')});if(url.includes('firebase-app.js'))return route.fulfill({contentType:'application/javascript',body:'export const initializeApp=()=>({});'});return route.abort()});
+  await context.addInitScript(s=>{window.__seed=JSON.parse(sessionStorage.getItem('mock-data'))||s;window.__writeCount=Number(sessionStorage.getItem('mock-writes'))},seed);
   page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.clock.install({time:new Date('2026-09-14T03:00:00Z')});
-  await page.goto(base+'/index.html');await page.waitForFunction(()=>window.__db&&window.records?.recordList.length===2);await page.waitForTimeout(1400);
+  await page.goto(base+'/index.html');await page.waitForFunction(()=>window.__db&&window.__testAuth);await page.waitForTimeout(1400);
   for(const c of cases){try{await c.fn();console.log('PASS '+c.name)}catch(e){failed++;console.log('FAIL '+c.name+'\n  '+e.message)}finally{await page.evaluate(()=>document.querySelectorAll('#stamp-modal,#grad-modal,#edit-modal,#profile-modal,#login-modal,#att-modal').forEach(e=>e.classList.remove('show')))}}
   if(errors.length){failed++;console.log('PAGE ERRORS '+JSON.stringify(errors))}
   if(process.env.TEST_ARTIFACT_DIR){fs.mkdirSync(process.env.TEST_ARTIFACT_DIR,{recursive:true});const p=await context.newPage();await p.clock.install({time:new Date('2026-09-14T03:00:00Z')});await p.goto(base+'/index.html');await p.waitForTimeout(1500);await p.setViewportSize({width:390,height:850});for(const t of ['newcomer','attend']){await p.evaluate(t=>window.app.showTab(t),t);await p.screenshot({path:path.join(process.env.TEST_ARTIFACT_DIR,t+'-verified.png'),fullPage:true})}await p.close()}

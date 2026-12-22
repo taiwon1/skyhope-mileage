@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap");
 
 /* ══════════════════════════════════════════
    디자인 토큰
@@ -475,7 +474,7 @@ body.teacher-mode th.admin-only     { display: none !important; }
   height: 36px; padding: 0 14px;
   background: white; border: 1.5px solid var(--border); border-radius: 18px;
   font-size: var(--text-sm); font-weight: 700; color: var(--dark);
-  cursor: pointer; transition: all 0.15s; user-select: none;
+  cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s; user-select: none;
 }
 .stu-check-item:hover { border-color: var(--purple); color: var(--purple); }
 .stu-check-all { background: var(--purple); color: white; border-color: var(--purple); }
@@ -1284,4 +1283,20 @@ body.readonly .staff-only { display: none !important; }
   :root { --mobile-nav-height: 56px; --mobile-nav-gap: 8px; }
   .bottom-tab { padding: 4px 2px; }
   .bottom-tab .tab-icon { font-size: 20px; }
+}
+
+.header-refresh { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; min-height: 44px; }
+.header-refresh:focus-visible { outline: 2px solid white; outline-offset: 3px; border-radius: 4px; }
+.student-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 768px) {
+  .student-chip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .student-chip-grid .stu-check-item, .student-chip-grid .stu-check-all {
+    width: 100%; min-width: 0; height: 44px; padding: 0 4px;
+    justify-content: center; gap: 4px; font-size: 12px; letter-spacing: -.3px; border-radius: 18px;
+  }
+  .student-chip-grid input[type="checkbox"] { flex: 0 0 14px; margin: 0; }
+  .student-chip-grid span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 360px) {
+  .student-chip-grid .stu-check-item, .student-chip-grid .stu-check-all { font-size: 11px; gap: 3px; padding: 0 2px; }
 }

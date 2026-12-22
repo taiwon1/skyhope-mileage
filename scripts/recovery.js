@@ -1,0 +1,186 @@
+import {getAuth, EmailAuthProvider, reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const byId=id=>document.getElementById(id);
+const issue=byId("issue-password"), redeem=byId("redeem-password");
+export const isTemporary=value=>/^SH-[A-Za-z0-9_-]{24}$/.test(value);
+
+async function call(name,data) {
+  const {getFunctions,httpsCallable}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
+  const fn=httpsCallable(getFunctions(undefined,"asia-northeast3"),name);
+  return (await fn(data)).data;
+}
+
+function open(dialog,submit) {
+  const form=dialog.querySelector("form"), status=dialog.querySelector("[role=status]");
+  const close=dialog.querySelector(".recovery-close");
+  let busy=false;
+  status.textContent="";
+  close.onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if(busy)e.preventDefault()};
+  dialog.onclose=()=>{
+    form.reset();
+    form.onsubmit=null;
+    dialog.querySelectorAll("input").forEach(input=>input.value="");
+    status.textContent="";
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(busy) return;
+    busy=close.disabled=true;
+    for (const el of form.elements) el.disabled=true;
+    status.textContent="처리 중…";
+    try {
+      await submit(form,status);
+    } catch(error) {
+      status.textContent=error.code==="auth/network-request-failed" ? "인터넷 연결을 확인하고 다시 시도해주세요." :
+        error.code?.startsWith("auth/") ? "최고관리자 비밀번호를 확인해주세요." :
+        error.code==="functions/permission-denied" ? "계정 연결이나 권한이 변경됐을 수 있어요. 최고관리자에게 계정 확인을 요청해주세요." :
+        ["functions/already-exists","functions/failed-precondition","functions/invalid-argument","functions/unavailable","functions/aborted"].includes(error.code) ? error.message :
+        "처리하지 못했어요. 서버 연결과 계정 권한을 확인해주세요.";
+    } finally {
+      busy=close.disabled=false;
+      for (const el of form.elements) el.disabled=false;
+    }
+  };
+  dialog.showModal();
+}
+
+export function resetButton(uid,name,role,label) {
+  const button=document.createElement("button");
+  button.type="button";
+  button.textContent="비밀번호 초기화";
+  button.onclick=()=>{
+    const user=getAuth().currentUser;
+    if (!window.authState?.isAdmin || !user || user.uid===uid) return;
+    byId("issue-account").textContent=label;
+    const form=issue.querySelector("form"), output=issue.querySelector("div");
+    form.hidden=false;
+    output.hidden=true;
+    open(issue,async (_,status)=>{
+      const input=form.querySelector("input");
+      const credential=EmailAuthProvider.credential(user.email,input.value);
+      input.value="";
+      await reauthenticateWithCredential(user,credential);
+      const {temporary,expires}=await call("issueTemporaryPassword",{uid,name,role});
+      const end=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",
+        hour:"numeric",minute:"2-digit"}).format(expires);
+      byId("issue-expiry").textContent=end+"(한국 시간)까지";
+      form.hidden=true;
+      output.hidden=false;
+      output.querySelector("input").value=temporary;
+      status.textContent="";
+      byId("copy-password").focus();
+    });
+  };
+  return button;
+}
+
+byId("copy-password").onclick=async()=>{
+  const field=issue.querySelector("input[readonly]"), status=issue.querySelector("[role=status]");
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent="복사했어요. 전달 후 클립보드를 비워주세요.";
+  } catch {
+    field.focus();field.select();
+    status.textContent="선택한 임시 비밀번호를 직접 복사해주세요.";
+  }
+};
+
+export function redeemTemporary(email,temporary,login) {
+  redeem.querySelector("h2").textContent=login?"첫 비밀번호 설정":"새 비밀번호 설정";
+  redeem.querySelector("p").textContent=login?"로그인 아이디는 "+login+"입니다. 아이디를 기억하고 본인만의 비밀번호를 정해주세요.":"임시 비밀번호를 새 비밀번호로 바꾼 후 로그인해주세요.";
+  open(redeem,async (form,status)=>{
+    const [password,repeat]=[...form.querySelectorAll("input")].map(el=>el.value);
+    if (password!==repeat || isTemporary(password.trim())) {
+      status.textContent="임시 비밀번호와 다른 새 비밀번호를 두 번 똑같이 입력해주세요.";
+      return;
+    }
+    try { await call("changeTemporaryPassword",{email,temporary,password}); }
+    catch(e){
+      if(login && e.code==="functions/failed-precondition"){
+        status.textContent="이미 사용했거나 만료된 링크예요. 관리자에게 새 링크를 요청해주세요.";return;
+      }
+      throw e;
+    }
+    redeem.close();
+    byId("entry-error").textContent="변경했어요. 새 비밀번호로 로그인해주세요.";
+    byId("admin-pw-input").focus();
+  });
+}
+
+const invite=byId("invite");
+function showInvite(existing){
+  if(!window.authState?.isAdmin)return;
+  const form=invite.querySelector("form"),result=invite.querySelector("div");
+  form.hidden=false;result.hidden=true;
+  const role=byId("invite-role"),student=byId("invite-student"),name=byId("invite-name"),teacher=byId("invite-class"),login=byId("invite-login");
+  role.value=existing?.role||"student";
+  login.value=existing?.login||"";
+  login.readOnly=!!existing;
+  invite.querySelector("h2").textContent=existing?existing.name+" · 초대 재발급":"계정 초대";
+  role.onchange=()=>{
+    role.parentElement.hidden=!!existing;
+    student.parentElement.hidden=!!existing || role.value!=="student";
+    name.parentElement.hidden=!!existing || role.value==="student";
+    teacher.parentElement.hidden=!!existing || role.value!=="teacher";
+    student.required=!student.parentElement.hidden;
+    name.required=!name.parentElement.hidden;
+  };
+  role.onchange();
+  open(invite,async (_,status)=>{
+    const user=getAuth().currentUser;
+    const input=byId("invite-auth");
+    const chosen=student.selectedOptions[0];
+    const data=existing||{login:login.value,role:role.value,
+      name:role.value==="student"?student.value:name.value.trim(),
+      teacher:role.value==="student"?chosen.dataset.teacher:role.value==="teacher"?teacher.value:""};
+    const credential=EmailAuthProvider.credential(user.email,input.value);
+    input.value="";
+    await reauthenticateWithCredential(user,credential);
+    const response=await call("issueInvitation",data);
+    const link=new URL(location.hostname==="127.0.0.1" || location.hostname==="localhost"
+      ? "https://taiwon1.github.io/skyhope-mileage/" : location.pathname,location.origin);
+    link.hash="invite="+response.login+"."+response.temporary;
+    byId("invite-url").value=link.href;
+    byId("invite-info").textContent=data.name+" · 아이디 "+response.login;
+    form.hidden=true;result.hidden=false;status.textContent="";
+    byId("invite-copy").focus();
+  });
+}
+export function initInvites(){
+  const teacher=byId("invite-class");
+  teacher.innerHTML=byId("in-filter-teacher").innerHTML;
+  teacher.options[0].text="담임 없음";
+  byId("invite-open").onclick=async()=>{
+    const {studentList}=await import("./students.js?v=20261219-2");
+    const select=byId("invite-student");
+    select.replaceChildren(new Option("학생 선택",""));
+    for(const s of studentList.filter(s=>!s.accountUid)){
+      const option=new Option(s.name+" · "+(s.teacher||"미배정"),s.name);
+      option.dataset.teacher=s.teacher||"";
+      select.add(option);
+    }
+    showInvite();
+  };
+  byId("invite-copy").onclick=async()=>{
+    const field=byId("invite-url"),status=invite.querySelector("[role=status]");
+    try{await navigator.clipboard.writeText(field.value);status.textContent="복사했어요. 개인 메시지로만 전달해주세요."}
+    catch{field.select();status.textContent="선택한 링크를 직접 복사해주세요."}
+  };
+}
+export function inviteButton(uid,login,name,role){
+  const button=document.createElement("button");
+  button.textContent=login+" · 초대 재발급";
+  button.type="button";
+  button.onclick=()=>showInvite({uid,login,name,role});
+  return button;
+}
+export function openInvitation(){
+  if(!location.hash.startsWith("#invite="))return;
+  const params=/^#invite=([a-z0-9]{4,24})\.(SH-[A-Za-z0-9_-]{24})$/.exec(location.hash);
+  history.replaceState(null,"",location.pathname+location.search);
+  if(!params){byId("entry-error").textContent="초대 링크를 다시 확인해주세요.";return}
+  const [,login,temporary]=params;
+  byId("account-id").value=login;
+  redeemTemporary(login+"@students.skyhope.example",temporary,login);
+}

@@ -1,0 +1,43 @@
+const assert=require("node:assert/strict");
+const {randomUUID}=require("node:crypto");
+Object.assign(process.env,{GCLOUD_PROJECT:"demo-year-"+randomUUID().slice(0,8),FIRESTORE_EMULATOR_HOST:"127.0.0.1:8193"});
+const api=require("../functions");
+const load=require("node:module").createRequire(require.resolve("../functions"));
+const db=load("firebase-admin/firestore").getFirestore();
+(async()=>{
+  const rows=[["가람","1학년","담임","a"],["나래","2학년","",""],["다온","3학년","","b"]];
+  const seed=db.batch();
+  for(const [name,grade,teacher,accountUid] of rows){
+    seed.set(db.doc("students/"+name),{name,grade,teacher,accountUid,qrToken:null,qrVersion:"version"});
+    seed.set(db.doc("qrSecrets/"+name),{token:"qr",version:"version"});
+    if(accountUid) seed.set(db.doc("accounts/"+accountUid),{name,status:"approved",qrToken:"qr"});
+  }
+  seed.set(db.doc("staff/admin"),{role:"admin"});
+  seed.set(db.doc("staff/manager"),{role:"manager"});
+  seed.set(db.doc("records/old"),{name:"다온",pts:150});
+  seed.set(db.doc("attendanceQueue/test"),{name:"다온"});
+  await seed.commit();
+  const call=(uid="admin",items=rows)=>api.startAcademicYear.run({auth:{uid,token:{auth_time:Math.floor(Date.now()/1000)}},data:{year:2027,rows:items}});
+  await assert.rejects(call("manager"),{code:"permission-denied"});
+  await assert.rejects(call(),{code:"failed-precondition"});
+  await db.doc("attendanceQueue/test").delete();
+  await assert.rejects(call("admin",rows.slice(1)),{code:"failed-precondition"});
+  const read=async p=>(await db.doc(p).get()).data();
+  assert.equal((await read("students/가람")).grade,"1학년");
+  assert.equal(await read("system/academicYear"),undefined);
+  const results=await Promise.allSettled([call(),call()]);
+  assert.equal(results.filter(r=>r.status==="fulfilled").length,1,JSON.stringify(results));
+  await assert.rejects(call(),{code:"failed-precondition"});
+  assert.equal((await read("students/가람")).grade,"2학년");
+  assert.equal((await read("students/가람")).qrToken,null);
+  assert.equal((await read("qrSecrets/가람")).token,"qr");
+  assert.equal(await read("qrSecrets/다온"),undefined);
+  assert.equal((await read("students/나래")).grade,"3학년");
+  assert.equal(await read("students/다온"),undefined);
+  assert.equal((await read("accounts/b")).status,"graduated");
+  assert.equal((await read("accounts/b")).qrToken,undefined);
+  assert.equal((await read("alumni/다온")).year,2026);
+  assert.equal((await read("records/old")).pts,150);
+  assert.equal((await read("yearArchives/2026")).rows.length,3);
+  console.log("PASS rollover transaction, roles, queue, stale roster, concurrent approval, graduation, QR and history");
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.terminate());

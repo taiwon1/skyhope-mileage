@@ -1,10 +1,10 @@
-import { kstToday, attendanceRecords } from "./utils.js?v=20261107-1";
+import { kstToday, attendanceRecords } from "./utils.js?v=20261219-2";
 /**
  * attendance.js — 출석 현황 대시보드 v2
  */
 
-import { recordList } from "./records.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
+import { recordList } from "./records.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
 
 const TEACHERS      = ["박태원T", "김하늘T", "박선희T", "황인혁T"];
 const GRADES        = ["1학년", "2학년", "3학년"];
@@ -106,12 +106,12 @@ function renderSummaryCards() {
 
   document.getElementById("att-summary").innerHTML = `
     <div style="font-size:11px;color:var(--text-sub);margin-bottom:14px">
-      📅 ${modeLabel}
+      ${modeLabel}
     </div>
 
     <!-- 전체 카드 -->
     <div class="att-big-card" onclick="window.attendance.openModal('all','전체')" style="cursor:pointer">
-      <div class="att-big-label">🏫 전체 평균 출석률</div>
+      <div class="att-big-label">전체 평균 출석률</div>
       <div class="att-big-nums" style="align-items:baseline;gap:10px">
         <span class="att-big-count">${all.avg}<span style="font-size:20px">%</span></span>
         <span style="font-size:15px;opacity:0.85">${all.avgPerson}명 / ${studentList.length}명</span>
@@ -335,7 +335,7 @@ function renderChart() {
     + '</div>';
   const hint = selectedMonth
     ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="font-size:11px;color:var(--purple);font-weight:700">📌 ${selectedMonth} 선택됨</span>
+        <span style="font-size:11px;color:var(--purple);font-weight:700">${selectedMonth} 선택됨</span>
         <button onclick="window.attendance.clickMonth(null)"
           style="min-height:44px;font-size:13px;padding:2px 12px;border-radius:20px;border:1.5px solid var(--border);background:white;cursor:pointer;color:var(--text-sub)">전체 평균으로</button>
        </div>`

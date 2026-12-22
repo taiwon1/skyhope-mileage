@@ -4,28 +4,23 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { db } from "./firebase.js?v=20261107-1";
+import { db } from "./firebase.js?v=20261219-2";
 import {
   collection,
   doc,
-  deleteDoc,
+  getDocsFromServer,
+  where,
   onSnapshot,
   query,
   orderBy,
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError } from "./utils.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261219-2";
 
-const POINTS = {
-  "금요기도회 참석": 50,
-  "주일예배 찬양팀 섬김": 50,
-  "주일예배 안내팀 섬김": 30,
-  "주일예배 출석": 100,
-  대표기도: 300,
-  "새친구 전도": 1000,
-};
+import {points as POINTS} from "./settings.js?v=20261219-2";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
@@ -70,26 +65,36 @@ function onActivityChange() {
   document.getElementById("student-checkbox-wrap").style.display = isAttend ? "none" : "block";
   document.getElementById("attend-split-wrap").style.display     = isAttend ? "block" : "none";
 
-  if (isAttend) renderAttendSplit();
+  const filter=document.getElementById("in-filter-teacher");
+  if(isAttend) renderAttendSplit();
+  else if(filter.disabled) {
+    filter.disabled=false;
+    filter.value="";
+    onInputClassChange();
+  }
 }
 
 // ── 주일예배 출석 분리 렌더 ─────────────────────────────────
 function renderAttendSplit() {
-  const teacher = document.getElementById("in-filter-teacher").value;
+  const filter=document.getElementById("in-filter-teacher");
+  const user=window.authState;
+  filter.disabled=!!(user.isTeacher && !user.isManager && !user.isAdmin);
+  if(filter.disabled) filter.value=user.teacher||"";
+  const teacher=filter.value;
   const grade   = document.getElementById("in-filter-grade").value;
 
-  let filtered = studentList;
+  let filtered = studentList.filter(canAttend);
   if (teacher) filtered = filtered.filter(s => s.teacher === teacher);
   if (grade)   filtered = filtered.filter(s => s.grade   === grade);
 
   const makeChips = (wrapId, name_prefix) => {
     const wrap = document.getElementById(wrapId);
     if (!filtered.length) {
-      wrap.innerHTML = `<span style="color:var(--text-sub);font-size:12px">해당 조건의 학생이 없습니다</span>`;
+      wrap.textContent=filter.disabled && !user.teacher?"담임 배정 후 출석을 입력할 수 있어요.":"해당 조건의 학생이 없습니다";
       return;
     }
     wrap.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+      <div class="student-chip-grid">
         <label class="stu-check-all">
           <input type="checkbox" id="cb-all-${name_prefix}"
             onchange="window.records.toggleAttendGroup('${name_prefix}', this.checked)" />
@@ -177,7 +182,7 @@ function renderStudentCheckboxes(teacher, grade) {
   }
 
   wrap.innerHTML = `
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+    <div class="student-chip-grid">
       <label class="stu-check-all">
         <input type="checkbox" id="cb-check-all" onchange="window.records.toggleAll(this.checked)" />
         <span>전체 선택</span>
@@ -217,7 +222,7 @@ async function add() {
   if (!validDate(date) || (!POINTS[activity] && activity !== '기타 활동')) {
     showAlert('record', '오늘까지의 올바른 날짜와 활동을 입력해주세요', 'error'); return;
   }
-  if (activity === '새친구 전도') {
+  if (activity === '새친구 전도' || activity === '얼리버드') {
     showAlert('record', '새친구 전도 마일리지는 4주 출석 후 등반할 때 한 번만 자동 지급됩니다.', 'error'); return;
   }
   if (activity === '주일예배 출석' && new Date(date + 'T12:00:00+09:00').getUTCDay() !== 0) {
@@ -236,8 +241,8 @@ async function add() {
   if (activity === '주일예배 출석') {
     const early = new Set(selected('input[name="cb-early"]:checked'));
     const normal = selected('input[name="cb-normal"]:checked').filter(name=>!early.has(name));
-    entries = [...early].map(name=>({name, pts:150, earlybird:true}))
-      .concat(normal.map(name=>({name,pts:100,earlybird:false})));
+    entries = [...early].map(name=>({name, pts:POINTS["얼리버드"], earlybird:true}))
+      .concat(normal.map(name=>({name,pts,earlybird:false})));
   } else entries = selected('input[name="stu-cb"]:checked').map(name=>({name,pts,earlybird:false}));
   if (!entries.length) { showAlert('record', '학생을 한 명 이상 선택해주세요', 'error'); return; }
   entries = entries.map(r=>({...r,date,activity,etcName,createdAt:Date.now()}));
@@ -262,10 +267,11 @@ async function add() {
       let count = 0;
       entries.forEach((r,i)=>{
         if (!students[i].exists()) throw Error(r.name + ' 학생 정보를 새로고침해주세요');
+        if (activity==="주일예배 출석" && !canAttend(students[i].data())) throw Error("담당 반만 출석을 등록할 수 있습니다.");
         const start = students[i].data().mileageStartDate;
         if (start && r.date < start) throw Error(r.name + ' 학생은 등반일(' + start + ')부터 적립할 수 있습니다');
         const duplicate = saved[i].exists() || recordList.some(old=>old.name===r.name && old.date===r.date && old.activity===r.activity && (old.etcName||'')===r.etcName);
-        if (!duplicate) { tx.set(refs[i],r); count++; }
+        if (!duplicate) { createRecord(tx,refs[i],r); count++; }
       });
       return count;
     });
@@ -290,15 +296,107 @@ async function add() {
 // ══════════════════════════════════════════════════════════
 
 async function remove(id) {
-  if (!window.authState?.isAdmin) return;
+  const original=recordList.find(r=>r._id===id);
+  if (!canManage(original)) return;
   if (saving) { alert('등록을 저장 중입니다. 완료 후 삭제해주세요.'); return; }
   if (!confirm("이 기록을 삭제할까요?")) return;
   try {
-    await deleteDoc(doc(db, "records", id));
+    await runTransaction(db,async tx=>{
+      const ref=doc(db,"records",id);
+      const current=(await tx.get(ref)).data();
+      verifyCurrent(original,current);
+      tx.delete(ref);
+      logChange(tx,ref,current,null);
+    });
   } catch (e) {
     alert("삭제 실패: " + e.message);
   }
 }
+
+function verifyCurrent(original,current) {
+  if (!canManage(current) || ["name","date","activity","pts","etcName","earlybird","createdAt","authorUid","revision"]
+    .some(key=>original[key]!==current[key])) throw Error("기록이나 권한이 변경됐습니다. 최신 내용을 확인해주세요.");
+}
+
+const field = id => document.getElementById("change-"+id);
+const editor = document.getElementById("record-editor");
+const editForm = document.getElementById("record-changes");
+let editing;
+function showFields() {
+  const activity=field("activity").value;
+  const selected=field("name").value;
+  const choices=activity==="주일예배 출석"?studentList.filter(canAttend):studentList;
+  field("name").replaceChildren(...choices.map(s=>new Option(s.name,s.name)));
+  field("name").value=selected;
+  if(!field("name").value)field("name").insertBefore(new Option("학생 선택","",true,true),field("name").firstChild);
+  field("type").hidden=activity!=="주일예배 출석";
+  field("other").hidden=activity!=="기타 활동";
+  field("points").disabled=field("other").hidden;
+}
+function edit(row) {
+  if (!canManage(row) || saving || row.activity==="새친구 전도") return;
+  editing=row;
+  const names=[...new Set([row.name,...studentList.map(s=>s.name)])];
+  field("name").replaceChildren(...names.map(n=>new Option(n,n)));
+  field("date").value=row.date;
+  field("date").max=toLocalDate();
+  const activities=Object.keys(POINTS).filter(a=>!["새친구 전도","얼리버드"].includes(a)).concat("기타 활동");
+  field("activity").replaceChildren(...activities.map(a=>new Option(a,a)));
+  field("activity").value=row.activity;
+  field("early").value=row.earlybird ? "early" : "normal";
+  field("detail").value=row.etcName || "";
+  field("points").value=row.pts;
+  field("status").textContent="";
+  showFields();
+  editor.showModal();
+}
+field("activity").onchange=showFields;
+field("cancel").onclick=()=>editor.close();
+editor.oncancel=e=>{if(saving)e.preventDefault();};
+editForm.onsubmit=async event=>{
+  event.preventDefault();
+  if (saving || !canManage(editing)) return;
+  const old=editing;
+  const name=field("name").value, date=field("date").value, activity=field("activity").value;
+  const attend=activity==="주일예배 출석";
+  const earlybird=attend && field("early").value==="early";
+  const other=activity==="기타 활동";
+  const etcName=other ? field("detail").value.trim() : "";
+  const same=old.activity===activity && !!old.earlybird===earlybird;
+  const pts=other ? Number(field("points").value) : same ? old.pts : earlybird ? POINTS["얼리버드"] : POINTS[activity];
+  const status=field("status");
+  if (!validDate(date) || (attend && new Date(date+"T12:00:00").getDay()!==0)) {
+    status.textContent="날짜를 확인하세요. 주일 출석은 일요일만 가능합니다."; return;
+  }
+  if (!name || activity==="새친구 전도" || !Number.isSafeInteger(pts) || pts<=0 || (other && (!etcName || etcName.length>100))) {
+    status.textContent="활동과 점수를 확인하세요."; return;
+  }
+  const changes={name,date,activity,earlybird,pts,etcName};
+  const oldRef=doc(db,"records",old._id);
+  const target=activityId(old)===activityId(changes) ? oldRef : doc(db,"records",activityId(changes));
+  saving=true;
+  const controls=[...editForm.querySelectorAll("input,button,select")];
+  controls.forEach(c=>c.disabled=true);
+  status.textContent="저장 중…";
+  try {
+    const rows=await getDocsFromServer(query(collection(db,"records"),where("date","==",date)));
+    if (rows.docs.some(d=>d.id!==old._id && activityId(d.data())===activityId(changes))) throw Error("이미 같은 활동이 등록되어 있습니다.");
+    await runTransaction(db,async tx=>{
+      const current=(await tx.get(oldRef)).data();
+      verifyCurrent(old,current);
+      const student=(await tx.get(doc(db,"students",name))).data();
+      if (attend && !canAttend(student)) throw Error("담당 반만 출석을 변경할 수 있습니다.");
+      if (!student || student.mileageStartDate>date) throw Error("학생 명단과 등반일을 확인하세요.");
+      if (target!==oldRef && (await tx.get(target)).exists()) throw Error("이미 등록된 활동입니다.");
+      const next={...current,...changes,revision:(current.revision||0)+1};
+      if (target!==oldRef) tx.delete(oldRef);
+      tx.set(target,next);
+      logChange(tx,target,current,next,target!==oldRef ? oldRef.id : "");
+    });
+    editor.close();
+  } catch(error) { status.textContent="수정 실패 · "+error.message; }
+  finally { saving=false; controls.forEach(c=>c.disabled=false); showFields(); }
+};
 
 // ── 필터 & 정렬 ───────────────────────────────────────────
 function applyFilter() {
@@ -394,26 +492,34 @@ function renderTable(pageData) {
     let detail = "-";
     if (r.activity === "기타 활동") detail = escapeHTML(r.etcName);
     else if (r.activity === "주일예배 출석" && r.earlybird)
-      detail = "🌅 얼리버드";
+      detail = "얼리버드";
 
     const stu = studentList.find((s) => s.name === r.name) || {};
     const nameColor = stu.gender === "남" ? "#2563eb" : stu.gender === "여" ? "#db2777" : "var(--purple)";
 
-    const delBtn = window.authState?.isAdmin
-      ? `<td><button class="btn btn-danger btn-sm" onclick="window.records.remove('${r._id}')">삭제</button></td>`
-      : "";
-
-    tbody.innerHTML += `
+    tbody.insertAdjacentHTML("beforeend",`
       <tr>
         <td class="date-cell"><span class="date-full">${r.date}</span><span class="date-short">${r.date.slice(5)}</span></td>
-        <td onclick="window.profile.open('${r.name}')" style="cursor:pointer">
-          <strong style="color:${nameColor}">${r.name}</strong>
+        <td style="cursor:pointer">
+          <strong style="color:${nameColor}">${escapeHTML(r.name)}</strong>
         </td>
-        <td><span class="badge ${BADGE[r.activity] || "badge-purple"}">${r.activity}</span></td>
-        <td>${detail}</td>
+        <td><span class="badge ${BADGE[r.activity] || "badge-purple"}">${escapeHTML(r.activity)}</span>
+          <small class="record-author">작성 · ${escapeHTML(r.authorName || "기존 기록")}</small></td>
+        <td class="${detail==="-"&&!r.scanTime?"blank-detail":""}">${detail}${r.scanTime ? '<small class="record-author">QR '+escapeHTML(r.scanTime)+'</small>' : ""}</td>
         <td><strong style="color:var(--purple)">${r.pts}P</strong></td>
-        ${delBtn}
-      </tr>`;
+        <td></td>
+      </tr>`);
+    tbody.lastElementChild.cells[1].onclick=()=>window.profile.open(r.name);
+    if (canManage(r)) {
+      const cell=tbody.lastElementChild.lastElementChild;
+      for (const action of (r.activity==="새친구 전도" ? ["삭제"] : ["수정","삭제"])) {
+        const btn=document.createElement("button");
+        btn.className="btn btn-sm "+(action==="수정" ? "btn-edit" : "btn-danger");
+        btn.textContent=action;
+        btn.onclick=()=>action==="수정" ? edit(r) : remove(r._id);
+        cell.append(btn);
+      }
+    }
   });
 }
 
@@ -460,9 +566,10 @@ function goPage(p) {
     .scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function exportCSV() {
+function exportCSV(year) {
   if (!window.authState?.isAdmin) return;
-  const data = filteredCache;
+  const annual = /^\d{4}$/.test(year);
+  const data = annual ? recordList.filter(r=>r.date.startsWith(year+"-")) : filteredCache;
   if (!data.length) {
     alert("내보낼 기록이 없습니다");
     return;
@@ -472,12 +579,13 @@ function exportCSV() {
     [
       "날짜",
       "이름",
-      "학년",
-      "담임",
+      annual ? "현재 학년" : "학년",
+      annual ? "현재 담임" : "담임",
       "활동",
       "세부내용",
       "얼리버드",
       "마일리지(P)",
+      "작성자",
     ],
   ];
   [...data]
@@ -493,6 +601,7 @@ function exportCSV() {
         r.etcName || "",
         r.earlybird ? "O" : "",
         r.pts,
+        r.authorName || "기존 기록",
       ]);
     });
 
@@ -500,7 +609,7 @@ function exportCSV() {
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "고등부_마일리지.csv";
+  a.download = "고등부_마일리지"+(annual?"_"+year:"")+".csv";
   a.click();
 }
 
@@ -509,6 +618,7 @@ export function startListener(onUpdate) {
   const q = query(collection(db, "records"), orderBy("createdAt", "desc"));
   onSnapshot(q, (snap) => {
     recordList = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
+    window.dispatchEvent(new Event("records-updated"));
     render();
     if (onUpdate) onUpdate();
   }, listenerError("활동 기록"));

@@ -1,0 +1,10 @@
+exclude:
+  - functions
+  - tests
+  - test.html
+  - output
+  - backups
+  - README.md
+  - firebase.json
+  - firestore.rules
+  - "*-debug.log"

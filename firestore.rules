@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function sessionAllowed() {
+      return request.auth != null && activeSession(request.auth.uid);
+    }
+    function activeSession(uid) {
+      let path = /databases/$(database)/documents/passwordRecovery/$(uid);
+      return !exists(path) || (get(path).data.phase == 'done' && request.auth.token.auth_time > get(path).data.after);
+    }
+    function hasRole(role) {
+      return sessionAllowed()
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == role;
+    }
+    function isAdmin() { return hasRole('admin'); }
+    function isTeacher() { return hasRole('teacher'); }
+    function isManager() { return hasRole('manager'); }
+    function staffMember() { return isAdmin() || isTeacher() || isManager(); }
+    function settings() {
+      let path = /databases/$(database)/documents/system/settings;
+      return exists(path) ? get(path).data : {'cutoff':'10:00','revision':0,
+        'points':{'주일예배 출석':100,'얼리버드':150,'금요기도회 참석':50,'대표기도':300,
+        '주일예배 찬양팀 섬김':50,'주일예배 안내팀 섬김':30,'수련회 참여':500,'새친구 전도':1000}};
+    }
+    match /system/settings {
+      allow get: if sessionAllowed();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['points','cutoff','year','revision','ranking','summary'])
+        && request.resource.data.points is map
+        && request.resource.data.cutoff.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && request.resource.data.year.matches('^[0-9]{4}$')
+        && request.resource.data.revision == settings().revision + 1
+        && request.resource.data.ranking is bool && request.resource.data.summary is bool;
+    }
+    match /system/activityClock {
+      allow get: if isAdmin();
+      allow create,update: if staffMember() && request.resource.data.revision == settings().revision
+        && request.resource.data.keys().hasOnly(['stamp','revision','movedFrom','movedTo']) && request.resource.data.stamp is string;
+    }
+    // Aggregates are computed from authorized staff records, never published to students.
+    function linkedStudent() {
+      let uid = request.auth.uid;
+      let a = get(/databases/$(database)/documents/accounts/$(uid)).data;
+      return a.status == 'approved' && get(/databases/$(database)/documents/students/$(a.name)).data.accountUid == uid;
+    }
+    function ownRecords() {
+      return linkedStudent() && resource.data.name == get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.name;
+    }
+    match /sundayReports/{date} { allow get: if staffMember(); }
+    match /sundayPending/{date} { allow get: if isAdmin(); }
+    match /accounts/{uid} {
+      allow get: if isAdmin() || (sessionAllowed() && request.auth.uid == uid);
+      allow list, update: if isAdmin();
+      allow delete: if isAdmin() || (sessionAllowed() && request.auth.uid == uid && resource.data.status == 'pending');
+    }
+    match /staff/{uid} {
+      allow get: if (sessionAllowed() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow update: if isAdmin() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 24;
+      allow create: if isAdmin() && request.auth.uid != uid
+        && request.resource.data.keys().hasOnly(['role','name','teacher'])
+        && request.resource.data.role in ['teacher','manager'] && request.resource.data.teacher is string
+        && get(/databases/$(database)/documents/accounts/$(uid)).data.status in ['pending','approved']
+        && get(/databases/$(database)/documents/accounts/$(uid)).data.name == request.resource.data.name
+        && getAfter(/databases/$(database)/documents/accounts/$(uid)).data.status == 'staff';
+      allow update: if isAdmin() && resource.data.role in ['teacher','manager']
+        && request.resource.data.role in ['teacher','manager']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','teacher'])
+        && request.resource.data.teacher is string;
+      allow delete: if isAdmin() && resource.data.role in ['teacher','manager'];
+    }
+    function validSunday(date) {
+      let parts = date.split('-');
+      let day = timestamp.date(int(parts[0]),int(parts[1]),int(parts[2]));
+      // The first Sunday after the Unix epoch was 1970-01-04 UTC.
+      return date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && day <= request.time + duration.value(9,'h')
+        && day.toMillis() % 604800000 == 259200000;
+    }
+    function ownClass(name) {
+      let assigned = get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('teacher','');
+      return assigned is string && assigned.size() > 0 && name.matches('^[^/]{1,40}$')
+        && get(/databases/$(database)/documents/students/$(name)).data.teacher == assigned;
+    }
+    function attendanceOK(r) {
+      return r.activity != '주일예배 출석' || (validSunday(r.date)
+        && (!isTeacher() || ownClass(r.name))
+        && getAfter(/databases/$(database)/documents/students/$(r.name)).data.get('mileageStartDate','') <= r.date);
+    }
+    function editable(r) {
+      return (isManager() && r.activity != '새친구 전도') ||
+        (isTeacher() && r.get('authorUid','') == request.auth.uid
+          && r.activity != '새친구 전도' && (r.activity != '주일예배 출석' || ownClass(r.name)));
+    }
+    function validRecord(r,old) {
+      return r.keys().hasOnly(['name','date','activity','pts','earlybird','etcName','createdAt','authorUid','authorName','revision','scanTime'])
+        && r.name is string && r.name.matches('^[^/]{1,40}$')
+        && r.date is string && r.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && r.get('revision',0) is int && r.createdAt is number
+        && r.get('scanTime','00:00:00').matches('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$')
+        && r.pts is int && r.pts > 0 && r.earlybird is bool && r.etcName is string
+        && (r.activity == '주일예배 출석' || !r.earlybird)
+        && ((r.activity == '기타 활동' && r.etcName.size()>0 && r.etcName.size()<=100)
+          || (r.activity in ['주일예배 출석','금요기도회 참석','주일예배 찬양팀 섬김','주일예배 안내팀 섬김','대표기도','수련회 참여']
+            && r.etcName == '' && (r.pts == settings().points[r.earlybird ? '얼리버드' : r.activity]
+              || ('activity' in old && r.activity == old.activity && r.earlybird == old.earlybird && r.pts == old.pts))));
+    }
+    match /qrSecrets/{name} {
+      allow get,write: if isAdmin();
+    }
+    match /attendanceQueue/{id} {
+      allow get: if isAdmin() || (staffMember() && (!exists(/databases/$(database)/documents/attendanceQueue/$(id)) || resource.data.token == null));
+      allow list: if isAdmin() || (staffMember() && resource.data.token == null);
+      allow delete: if isAdmin() || isManager() || (isTeacher() && ownClass(resource.data.name));
+    }
+    match /records/{id} {
+      function classCorrection(r) {
+        return isTeacher() && r.activity == '주일예배 출석' && ownClass(r.name)
+          && r.diff(resource.data).affectedKeys().hasOnly(['earlybird','pts','revision'])
+          && r.earlybird is bool && r.earlybird != resource.data.get('earlybird',false)
+          && r.pts == settings().points[r.earlybird ? '얼리버드' : '주일예배 출석']
+          && r.revision == resource.data.get('revision',0) + 1;
+      }
+      function sameAuthor(r,old) {
+        return !r.diff(old).affectedKeys().hasAny(['authorUid','authorName','createdAt']);
+      }
+      function moved(r) {
+        let clock = getAfter(/databases/$(database)/documents/system/activityClock).data;
+        let source = clock.get('movedFrom','');
+        let path = /databases/$(database)/documents/records/$(source);
+        return clock.get('movedTo','') == id && source.matches('^[^/]+$') && exists(path) && !existsAfter(path)
+          && editable(get(path).data) && sameAuthor(r,get(path).data) && validRecord(r,get(path).data);
+      }
+      function newRecord(r) {
+        return (r.get('authorUid','') == request.auth.uid
+          && r.get('authorName','') == get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('name',isManager()?'관리자':'교사')
+          && validRecord(r,{})) || moved(r);
+      }
+      allow read: if staffMember() || (sessionAllowed() && ownRecords());
+      allow create: if staffMember() && attendanceOK(request.resource.data) && (isAdmin() || newRecord(request.resource.data));
+      allow update: if staffMember() && attendanceOK(request.resource.data) && (isAdmin() || classCorrection(request.resource.data)
+        || (editable(resource.data) && sameAuthor(request.resource.data,resource.data) && validRecord(request.resource.data,resource.data)));
+      allow delete: if isAdmin() || editable(resource.data);
+    }
+    match /activityLog/{id} {
+      allow read: if isAdmin();
+      allow create: if staffMember()
+        && request.resource.data.keys().hasOnly(['recordId','actorUid','actor','at','action','before','after','from','to'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actor == get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('name',isAdmin() ? '최고관리자' : (isManager() ? '관리자':'교사'))
+        && request.resource.data.at == request.time
+        && request.resource.data.action in ['등록','수정','삭제']
+        && request.resource.data.recordId is string && request.resource.data.before is string
+        && request.resource.data.after is string && request.resource.data.from is string && request.resource.data.to is string;
+    }
+    match /system/academicYear { allow get: if isAdmin(); }
+    match /yearArchives/{year} { allow read: if isAdmin(); }
+    match /alumni/{id} { allow get: if isAdmin(); }
+    match /students/{id} {
+      allow read: if isAdmin() || (staffMember() && resource.data.qrToken == null);
+      allow delete: if isAdmin();
+      allow update: if isAdmin() && request.resource.data.qrToken == null;
+      allow create: if isAdmin() && request.resource.data.qrToken == null && !exists(/databases/$(database)/documents/alumni/$(id));
+    }
+    match /newcomers/{id} {
+      allow read: if staffMember();
+      allow write: if isAdmin();
+    }
+    match /notices/{id} {
+      allow read: if staffMember() || (sessionAllowed() && resource.data.type == 'notice'
+        && resource.data.studentVisible == true
+        && linkedStudent());
+      allow write: if isAdmin();
+      allow create: if isManager() && request.resource.data.type == 'notice';
+      allow delete: if isManager() && resource.data.type == 'notice';
+    }
+    match /hiddenNewcomers/{id} {
+      allow read: if staffMember();
+      allow write: if isAdmin();
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

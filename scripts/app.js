@@ -1,37 +1,34 @@
-import { kstToday } from "./utils.js?v=20261107-1";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261219-2";
+import { mayView } from "./settings.js?v=20261219-2";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick } from "./qr.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261107-1";
-import { startListener as startRecords  } from "./records.js?v=20261107-1";
-import { startListener as startStudents } from "./students.js?v=20261107-1";
-import { startListener as startNotices  } from "./notice.js?v=20261107-1";
-export { showAlert } from "./utils.js?v=20261107-1";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261219-2";
+import { startListener as startRecords  } from "./records.js?v=20261219-2";
+import { startListener as startStudents } from "./students.js?v=20261219-2";
+import { startListener as startNotices  } from "./notice.js?v=20261219-2";
+export { showAlert } from "./utils.js?v=20261219-2";
 
 // ── 탭 전환 ──────────────────────────────────────────────
-function showTab(id, el) {
-  if (["summary", "ranking"].includes(id) && !window.authState?.isAdmin) return;
+function showTab(id) {
+  if (!window.authState.isAdmin && !window.authState.isTeacher) return;
+  if (["summary", "ranking"].includes(id) && !mayView(id)) return;
   if (id === "attend" && !window.authState?.isAdmin && !window.authState?.isTeacher) return;
   // 섹션
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
   document.getElementById("tab-" + id).classList.add("active");
 
-  // 데스크탑 상단 탭
-  document.querySelectorAll("nav.top-nav .tab").forEach(t => t.classList.remove("active"));
-
-  // 모바일 하단 탭
-  document.querySelectorAll(".bottom-tab").forEach(t => t.classList.remove("active"));
-
-  document.querySelector('.bottom-tab[data-tab="' + id + '"]')?.classList.add("active");
-
-  // 클릭된 요소 활성화
-  if (el) el.classList.add("active");
-
-  // 탭 이름으로 상단 탭도 동기화
-  const topTab = document.querySelector(`nav.top-nav .tab:nth-child(${tabIndex(id)})`);
-  if (topTab) topTab.classList.add("active");
+  document.querySelectorAll("nav [data-tab]").forEach(button => {
+    const selected = button.dataset.tab === id;
+    button.classList.toggle("active", selected);
+    if (selected) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  if (id === "home") renderHome();
 
   // 렌더
   if (id === "summary") window.summary.render();
@@ -44,8 +41,108 @@ function showTab(id, el) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function tabIndex(id) {
-  return { newcomer:1, record:2, summary:3, attend:4, ranking:5, students:6, notice:7 }[id] || 2;
+function recentSunday() {
+  const date = kstToday();
+  date.setDate(date.getDate() - date.getDay());
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+}
+
+let rosterReady=false, recordsReady=false, selectedSunday="";
+const homeDate=()=>selectedSunday || recentSunday();
+function selectSunday(date) {
+  if (!validDate(date) || date<"1900-01-07" || new Date(date+"T12:00:00").getDay()!==0) {
+    alert("오늘까지의 일요일을 선택해주세요.");
+  } else selectedSunday=date===recentSunday()?"":date;
+  renderHome();
+}
+function shiftSunday(days) {
+  const sunday=new Date(homeDate()+"T00:00:00Z");
+  sunday.setUTCDate(sunday.getUTCDate()+days);
+  selectSunday(sunday.toISOString().slice(0,10));
+}
+function renderHome() {
+  const date = homeDate();
+  const picker=document.getElementById("roll-date");
+  picker.max=recentSunday();
+  picker.value=date;
+  document.getElementById("roll-label").textContent=date.replaceAll("-",".")+" (일)";
+  document.getElementById("roll-next").disabled=date>=picker.max;
+  document.getElementById("roll-prev").disabled=date<=picker.min;
+  const {isManager,isAdmin,teacher}=window.authState;
+  const all=isManager || isAdmin;
+  const roster=studentList.filter(s=>!s.mileageStartDate || s.mileageStartDate<=date);
+  const attendance = attendanceRecords(window.records.recordList).filter(row => row.date === date);
+  const early = attendance.filter(row => row.earlybird).length;
+  const [, month, day] = date.split("-");
+  document.getElementById("sunday-title").textContent = Number(month) + "월 " + Number(day) + "일 주일 출석";
+  document.getElementById("sunday-count").textContent = attendance.length + "명";
+  document.getElementById("sunday-detail").textContent = "얼리버드 " + early + "명   ·   일반 " + (attendance.length - early) + "명";
+  const roll=document.getElementById("roll-body");
+  if (!queueReady || !rosterReady || !recordsReady) {
+    roll.textContent="반별 출석 정보를 확인하고 있어요.";
+    return;
+  }
+  const present=new Map(attendance.map(r=>[r.name,r]));
+  const awaiting=pendingNames(date);
+  const pending=new Map(approvalQueue().filter(r=>r.date===date && !present.has(r.name)).map(r=>[r.name,r]));
+  const qr=document.getElementById("qr-open");
+  qr.textContent="QR 출석"+(pending.size ? " · "+pending.size : "");
+  qr.setAttribute("aria-label","QR 출석 · "+date+" 승인 대기 "+pending.size+"명");
+  roll.replaceChildren();
+  function add(parent,tag,text,cls="") {
+    const el=document.createElement(tag);
+    el.className=cls;
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+  const head=add(roll,"div","","roll-head");
+  if (selectedSunday) add(head,"button","최근 주일","roll-today").onclick=()=>selectSunday(recentSunday());
+  const groups=new Map();
+  const labels={present:"출석",pending:"승인 대기",absent:"미출석"};
+  const counts={present:0,pending:0,absent:0};
+  for (const s of roster) {
+    const key=s.teacher || "반 미지정";
+    if (!groups.has(key)) groups.set(key,[]);
+    const status=present.has(s.name)?"present":awaiting.has(s.name)?"pending":"absent";
+    groups.get(key).push({name:s.name,status,interactive:canApprove(s)});
+    counts[status]++;
+  }
+  for (const [key,label] of Object.entries(labels)) add(head,"span",label+" "+counts[key],key);
+  if (!groups.size) add(roll,"div","등록된 학생이 없어요.");
+  const own=key=>!all && key===teacher;
+  for (const [key,members] of [...groups].sort(([a],[b])=>Number(own(b))-Number(own(a)) || a.localeCompare(b,"ko"))) {
+    const row=add(roll,"div","",own(key)?"roll-row my-class":"roll-row");
+    const title=add(row,"strong",key);
+    if (own(key)) add(title,"small","우리 반");
+    const list=add(row,"div","");
+    for (const {name,status,interactive} of members) {
+      const chip=add(list,interactive?"button":"span",name,status);
+      if (!interactive) chip.setAttribute("role","img");
+      else {
+        chip.type="button";
+        chip.setAttribute("aria-haspopup","dialog");
+        if (status==="pending") add(chip,"b","승인");
+        chip.onclick=()=>openQuick(name,date,pending.get(name),present.get(name));
+      }
+      chip.setAttribute("aria-label",name+" "+(interactive?({absent:"출석 등록",present:"출석 유형 변경",pending:"QR 출석 승인"})[status]:labels[status]));
+    }
+  }
+}
+
+function openAttendance() {
+  const activity = document.getElementById("in-activity");
+  const date = document.getElementById("in-date");
+  if (activity.disabled) return showTab("record");
+  if (activity.value !== "주일예배 출석" || date.value !== homeDate()) {
+    const selected = document.querySelector('#tab-record input[type="checkbox"]:checked');
+    if (selected && !confirm("선택한 학생을 초기화하고 "+homeDate()+" 출석을 열까요?")) return;
+    document.querySelectorAll('#tab-record input[type="checkbox"]').forEach(input => input.checked = false);
+    date.value = homeDate();
+    activity.value = "주일예배 출석";
+    window.records.onActivityChange();
+  }
+  showTab("record");
 }
 
 // ── 필터 접기/펼치기 ─────────────────────────────────────
@@ -55,40 +152,35 @@ function toggleFilter(targetId) {
   if (!el) return;
   const collapsed = el.classList.toggle("collapsed");
   if (btn && btn.classList.contains("filter-toggle-btn")) {
-    btn.textContent = collapsed ? "⚙️ 상세 필터" : "⚙️ 필터 닫기";
+    btn.textContent = collapsed ? "상세 필터" : "필터 닫기";
   }
 }
 
 // ── 초기화 ────────────────────────────────────────────────
-function init() {
-  // 가장 최근 주일 자동 감지 (주일=0)
-  // 오늘이 월~토면 지난 주일, 단 지난 주일로부터 7일 이내만 유지
-  // 로컬 날짜 포맷 (UTC 오프셋 문제 방지)
-  function toLocalDateStr(d) {
-    const y  = d.getFullYear();
-    const m  = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${dd}`;
-  }
-  function getLastSunday() {
-    const today = kstToday();
-    const day   = today.getDay(); // 0=일, 1=월 ... 6=토
-    const sun   = new Date(today);
-    sun.setDate(today.getDate() - day); // 항상 이번 주 일요일
-    return sun;
-  }
-  const lastSun  = getLastSunday();
-  const today    = kstToday();
-  const diffDays = Math.floor((today - lastSun) / 86400000);
-  // 주일로부터 7일 이내면 주일 날짜, 아니면 오늘
-  const defaultDate = diffDays < 7 ? lastSun : today;
-  document.getElementById("in-date").value = toLocalDateStr(defaultDate);
-
+export function init() {
+  document.getElementById("roll-date").onchange=e=>selectSunday(e.target.value);
+  document.getElementById("roll-prev").onclick=()=>shiftSunday(-7);
+  document.getElementById("roll-next").onclick=()=>shiftSunday(7);
+  document.querySelectorAll("[data-tab]").forEach(button => {
+    button.onclick = () => showTab(button.dataset.tab);
+  });
+  document.getElementById("quick-attend").onclick = openAttendance;
+  document.getElementById("quick-accounts").onclick = () => {
+    if (!window.authState.isAdmin) return;
+    document.getElementById("accounts").open = true;
+    showTab("students");
+  };
+  document.getElementById("in-date").value = recentSunday();
   const now       = kstToday();
   const thisMonth = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
   document.getElementById("sel-month").value = thisMonth;
 
+  window.addEventListener("students-updated",()=>{rosterReady=true; renderHome();});
+  window.addEventListener("queue-updated",renderHome);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)renderHome();});
   startRecords(() => {
+    recordsReady=true;
+    renderHome();
     if (document.getElementById("tab-summary").classList.contains("active"))
       window.summary.render();
     if (document.getElementById("tab-ranking").classList.contains("active"))
@@ -106,10 +198,7 @@ function init() {
   startNotices();
   startNewcomers();
 
-  setTimeout(() => {
-    document.getElementById("loading-overlay").style.display = "none";
-  }, 1200);
+
 }
 
 window.app = { showTab, toggleFilter };
-document.addEventListener("DOMContentLoaded", init);

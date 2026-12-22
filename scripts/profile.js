@@ -1,12 +1,12 @@
-import { kstToday } from "./utils.js?v=20261107-1";
+import { kstToday } from "./utils.js?v=20261219-2";
 /**
  * profile.js
  * 학생 프로필 모달 — 월별 추이 그래프 + 활동 이력
  */
 
-import { recordList } from "./records.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
-import { escapeHTML, attendanceRecords } from "./utils.js?v=20261107-1";
+import { recordList } from "./records.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
+import { escapeHTML, attendanceRecords } from "./utils.js?v=20261219-2";
 
 const ACTIVITY_COLOR = {
   "주일예배 출석": "#7C3AED",
@@ -106,7 +106,7 @@ function open(name) {
       </div>
 
       <!-- 활동별 요약 -->
-      <div class="profile-section-title">📊 활동별 마일리지</div>
+      <div class="profile-section-title">활동별 마일리지</div>
       <div class="profile-activity-bars">
         ${actSorted
           .map(([act, pts]) => {
@@ -127,14 +127,14 @@ function open(name) {
       ${
         months.length >= 2
           ? `
-        <div class="profile-section-title">📈 월별 마일리지 추이</div>
+        <div class="profile-section-title">월별 마일리지 추이</div>
         <div class="profile-chart-wrap">${chartSVG}</div>
       `
           : ""
       }
 
       <!-- 활동 이력 -->
-      <div class="profile-section-title">📋 활동 이력 (${recs.length}건)</div>
+      <div class="profile-section-title">활동 이력 (${recs.length}건)</div>
       <div class="profile-history">
         ${
           recs.length === 0
@@ -147,7 +147,7 @@ function open(name) {
                 <div class="profile-history-act">
                   <span style="display:inline-block;width:8px;height:8px;border-radius:50%;
                     background:${color};margin-right:6px"></span>${r.activity}
-                  ${r.earlybird ? '<span style="font-size:10px;color:#ca8a04">🌅</span>' : ""}
+                  ${r.earlybird ? '<span style="font-size:10px;color:#ca8a04">얼리버드</span>' : ""}
                   ${r.etcName ? `<span style="font-size:11px;color:var(--gray)"> · ${escapeHTML(r.etcName)}</span>` : ""}
                 </div>
                 <div class="profile-history-pts" style="color:${color}">+${r.pts}P</div>
@@ -159,7 +159,7 @@ function open(name) {
     </div>
   `;
 
-  if (!window.authState?.isAdmin) {
+  if (!window.authState?.isAdmin && !window.authState?.isTeacher) {
     const modal = document.getElementById('profile-modal');
     modal.querySelectorAll('.profile-activity-bars, .profile-chart-wrap').forEach(el => {
       if (el.previousElementSibling?.classList.contains('profile-section-title')) el.previousElementSibling.remove();

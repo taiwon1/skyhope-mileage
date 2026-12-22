@@ -4,15 +4,17 @@
  * tc + 읽기전용: 카드 조회만
  */
 
-import { db } from "./firebase.js?v=20261107-1";
+import { db } from "./firebase.js?v=20261219-2";
 import {
   collection, deleteDoc,
   doc, onSnapshot, orderBy, query, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { showAlert, validDate, validName, activityId, listenerError } from "./utils.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
+import { showAlert, validDate, validName, activityId, listenerError } from "./utils.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
+import { createRecord } from "./history.js?v=20261219-2";
+import { points } from "./settings.js?v=20261219-2";
 
-import { recordList } from "./records.js?v=20261107-1";
+import { recordList } from "./records.js?v=20261219-2";
 let newcomerList = [];
 let graduating = false;
 
@@ -24,7 +26,6 @@ const CARD_PALETTES = [
   { border:"#c4b5fd", bg:"linear-gradient(135deg,#f5f3ff,#fff)", accent:"#7c3aed" },
   { border:"#fb923c", bg:"linear-gradient(135deg,#fff7ed,#fff)", accent:"#ea580c" },
 ];
-const STAMP_EMOJI = ["🌱","🌿","🌳","🏔️"];
 
 // ── 인도자 드롭다운 채우기 (학생 목록 기반) ─────────────────
 function populateGuideSelect() {
@@ -62,7 +63,7 @@ async function add() {
     });
     ["nc-name","nc-guide","nc-week1","nc-grade","nc-gender"]
       .forEach(id => { document.getElementById(id).value = ""; });
-    showAlert("newcomer", name + " 새친구 등록 완료! 🎉", "success");
+    showAlert("newcomer", name + " 새친구 등록 완료! ", "success");
   } catch(e) {
     showAlert("newcomer", "저장 실패: " + e.message, "error");
   }
@@ -154,7 +155,7 @@ async function confirmGraduate() {
       if (student.exists()) throw Error('이미 학생 명단에 있는 이름입니다. 중복 등록 여부를 확인해주세요');
       const rewardRef = doc(db,'records','graduation-' + encodeURIComponent(nc.name));
       const reward = await tx.get(rewardRef);
-      const attendance = {name:nc.name,date:nc.week4,activity:'주일예배 출석',pts:100,earlybird:false,etcName:'',createdAt:Date.now()};
+      const attendance = {name:nc.name,date:nc.week4,activity:'주일예배 출석',pts:points["주일예배 출석"],earlybird:false,etcName:'',createdAt:Date.now()};
       const attendanceRef = doc(db,'records',activityId(attendance));
       const existingAttendance = await tx.get(attendanceRef);
       const guideRef = nc.guide && nc.guide !== '없음' ? doc(db,'students',nc.guide) : null;
@@ -162,15 +163,15 @@ async function confirmGraduate() {
       if (guideRef && (!guide.exists() || nc.guide === nc.name)) throw Error('인도자 학생 정보를 확인해주세요');
       if (!window.authState?.isAdmin) throw Error('관리자 모드에서만 가능합니다');
       tx.update(ncRef,{graduated:true,teacher});
-      tx.set(studentRef,{name:nc.name,grade:nc.grade,gender:nc.gender,teacher,mileageStartDate:nc.week4,createdAt:Date.now()});
-      tx.set(doc(db,'notices','graduation-'+id),{type:'newface',title:'🎊 등반 축하 — '+nc.name,content:nc.name+' 친구가 4주 출석을 마치고 '+teacher+'반으로 등반했습니다! 함께 축하해주세요 🎉',newcomerName:nc.name,recordDate:nc.week4,graduationId:id,createdAt:serverTimestamp()});
+      tx.set(studentRef,{qrToken:null,name:nc.name,grade:nc.grade,gender:nc.gender,teacher,mileageStartDate:nc.week4,createdAt:Date.now()});
+      tx.set(doc(db,'notices','graduation-'+id),{type:'newface',title:'등반 축하 — '+nc.name,content:nc.name+' 친구가 4주 출석을 마치고 '+teacher+'반으로 등반했습니다! 함께 축하해주세요 ',newcomerName:nc.name,recordDate:nc.week4,graduationId:id,createdAt:serverTimestamp()});
       const legacyReward = recordList.some(r=>r.activity==='새친구 전도' && (r.newcomerName||r.name)===nc.name);
       if (!reward.exists() && !legacyReward) {
-        const base = {date:nc.week4,activity:'새친구 전도',etcName:'',newcomerName:nc.name,pts:1000,earlybird:false,graduationId:id,createdAt:Date.now()};
-        tx.set(rewardRef,{...base,name:nc.name,isNewcomer:true});
-        if (guideRef) tx.set(doc(db,'records','graduation-guide-'+encodeURIComponent(nc.name)),{...base,name:nc.guide,isNewcomer:false});
+        const base = {date:nc.week4,activity:'새친구 전도',etcName:'',newcomerName:nc.name,pts:points["새친구 전도"],earlybird:false,graduationId:id,createdAt:Date.now()};
+        createRecord(tx,rewardRef,{...base,name:nc.name,isNewcomer:true});
+        if (guideRef) createRecord(tx,doc(db,'records','graduation-guide-'+encodeURIComponent(nc.name)),{...base,name:nc.guide,isNewcomer:false});
       }
-      if (!existingAttendance.exists() && !recordList.some(r=>r.name===nc.name&&r.date===nc.week4&&r.activity==='주일예배 출석')) tx.set(attendanceRef,attendance);
+      if (!existingAttendance.exists() && !recordList.some(r=>r.name===nc.name&&r.date===nc.week4&&r.activity==='주일예배 출석')) createRecord(tx,attendanceRef,attendance);
       return nc.name;
     });
     closeGraduateModal();
@@ -188,24 +189,20 @@ function makeStamp(nc, w, isAdmin, pal) {
   const date     = nc["week" + w];
   const prevDone = w === 1 || !!nc["week" + (w - 1)];
   const canClick = isAdmin && !date && prevDone;
-  const emoji    = STAMP_EMOJI[w - 1];
 
   if (date) {
     return '<div class="stamp stamp-done" style="border-color:' + pal.accent + '40;background:' + pal.accent + '18">'
-      + '<div class="stamp-emoji">' + emoji + '</div>'
       + '<div class="stamp-week" style="color:' + pal.accent + '">' + w + '주</div>'
       + '<div class="stamp-date" style="color:' + pal.accent + '">' + date.slice(5) + '</div>'
       + '</div>';
   }
   if (canClick) {
     return '<button type="button" class="stamp stamp-open" aria-label="' + w + '주차 출석일 입력" onclick="window.newcomer.openStampModal(\'' + nc._id + '\',' + w + ')">'
-      + '<div class="stamp-emoji" style="opacity:0.5">' + emoji + '</div>'
       + '<div class="stamp-week">' + w + '주</div>'
-      + '<div class="stamp-plus">터치!</div>'
+      + '<div class="stamp-plus">출석 입력</div>'
       + '</button>';
   }
   return '<div class="stamp stamp-locked">'
-    + '<div class="stamp-emoji" style="opacity:0.2">' + emoji + '</div>'
     + '<div class="stamp-week">' + w + '주</div>'
     + '</div>';
 }
@@ -242,9 +239,9 @@ function render() {
 
     const completeBannerHtml = allDone
       ? '<div class="nc-complete-banner" style="background:' + pal.accent + '">'
-        + '🏔️ 4주 완료! 등반 준비 완료!'
+        + '4주 완료! 등반 준비 완료!'
         + (isAdmin
-          ? ' <button class="nc-grad-btn-inline" onclick="window.newcomer.openGraduateModal(\'' + nc._id + '\')">🎊 등반하기</button>'
+          ? ' <button class="nc-grad-btn-inline" onclick="window.newcomer.openGraduateModal(\'' + nc._id + '\')">등반하기</button>'
           : '')
         + '</div>'
       : "";
@@ -260,14 +257,14 @@ function render() {
               + '<span class="nc-student-detail">' + nc.gender + ' · ' + nc.grade + '</span>'
             + '</div>'
             + '<div class="nc-meta" style="margin-top:5px">'
-              + '<span class="nc-guide-tag">' + (nc.guide === '없음' || !nc.guide ? '🚪 스스로 찾아왔어요!' : '🤝 ' + nc.guide + ' 친구가 데려왔어요') + '</span>'
+              + '<span class="nc-guide-tag">' + (nc.guide === '없음' || !nc.guide ? '스스로 찾아왔어요!' : nc.guide + ' 친구가 데려왔어요') + '</span>'
             + '</div>'
             + '<div class="nc-meta" style="margin-top:4px">'
               + '<span class="nc-meta-item">첫출석 ' + nc.week1 + '</span>'
             + '</div>'
           + '</div>'
         + '</div>'
-        + '<div class="nc-journey-label" style="color:' + pal.accent + '">✨ 4주 등반 여정 · ' + done + '/4주 완료</div>'
+        + '<div class="nc-journey-label" style="color:' + pal.accent + '">4주 등반 여정 · ' + done + '/4주 완료</div>'
       + '</div>'
       + '<div class="nc-stamps-wrap">'
         + '<div class="nc-stamps">'

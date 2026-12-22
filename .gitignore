@@ -1,2 +1,10 @@
 tests/.runtime/
 *-debug.log
+functions/node_modules/
+functions/.env*
+/output/
+/backups/
+.firebaserc.local
+*.pem
+*serviceAccount*.json
+*firebase-adminsdk*.json

@@ -1,14 +1,14 @@
-import { kstToday } from "./utils.js?v=20261107-1";
+import { kstToday } from "./utils.js?v=20261219-2";
+import { mayView } from "./settings.js?v=20261219-2";
 /**
  * ranking.js
  * 마일리지 랭킹 — 기본: 전체 누적 / 선택: 월별
  */
 
-import { recordList } from "./records.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
+import { recordList } from "./records.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
 
 const MEDAL_CLASS = ["top1", "top2", "top3"];
-const MEDAL_ICON = ["🥇", "🥈", "🥉"];
 
 // ── 전체 누적 보기 ────────────────────────────────────────
 function setAll() {
@@ -48,7 +48,7 @@ function updateModeBtn(isMonthly) {
 
 // ── 랭킹 렌더링 ───────────────────────────────────────────
 function render() {
-  if (!window.authState?.isAdmin) return;
+  if (!mayView("ranking")) return;
   const month = document.getElementById("rank-month").value;
   const filtered = month
     ? recordList.filter((r) => r.date.startsWith(month))
@@ -69,13 +69,12 @@ function render() {
   const title = document.getElementById("ranking-title");
   if (title)
     title.textContent = isMonthly
-      ? `🏆 ${month} 월별 랭킹`
-      : "🏆 올해 누적 랭킹";
+      ? `${month} 월별 랭킹`
+      : "올해 누적 랭킹";
 
   if (!sorted.length) {
     list.innerHTML = `
       <div class="empty">
-        <div class="empty-icon">🏆</div>
         <div class="empty-text">${isMonthly ? "해당 월의 기록이 없습니다" : "기록이 없습니다"}</div>
       </div>`;
     return;
@@ -87,7 +86,7 @@ function render() {
     return `
     <div class="rank-item">
       <div class="rank-num ${MEDAL_CLASS[i] || ""}">
-        ${i < 3 ? MEDAL_ICON[i] : i + 1}
+        ${i + 1}
       </div>
       <span class="rank-name" onclick="window.profile.open('${name}')" style="color:${nameColor};cursor:pointer">${name}</span>
       <div class="rank-pts">${pts.toLocaleString()}P</div>

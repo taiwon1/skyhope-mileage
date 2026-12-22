@@ -1,0 +1,218 @@
+:root {
+  --purple: #324cff;
+  --purple-light: #7789ff;
+  --purple-bg: #eef0ff;
+  --border: #e6e8f0;
+  --bg: #f6f7fb;
+  --text: #202236;
+  --dark: #17192b;
+  --text-sub: #656a7d;
+}
+body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; letter-spacing: -.025em; }
+body:not([data-view="staff"]) > :is(header, nav, main),
+body:not([data-view="login"]) #entry,
+body:not([data-view="personal"]) #personal,
+#personal [hidden] { display: none !important; }
+#loading-overlay { background: white; color: var(--dark); gap: 12px; }
+#loading-overlay .spinner { border-color: var(--border); border-top-color: var(--purple); }
+body[data-view="login"] {
+  display: grid; place-items: center; min-height: 100svh; padding: 32px; background: #eff1ff;
+}
+#entry {
+  display: grid; grid-template-columns: 46% 54%; width: min(920px,100%);
+  min-height: 570px; background: white; border-radius: 28px; overflow: hidden;
+  box-shadow: 0 18px 65px #19256b0d;
+}
+.welcome-art {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 36px; background: #fafaff; border-right: 1px solid var(--border);
+}
+.wordmark, header .header-refresh {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 800 25px/1.25 Arial,sans-serif; letter-spacing: -.055em;
+}
+.wordmark::before, header .header-refresh::before {
+  content: ""; width: 29px; height: 22px;
+  background: var(--purple);
+  clip-path: polygon(0 37%, 100% 0, 65% 100%, 44% 65%, 81% 17%, 34% 55%);
+}
+#chapel { width: 90%; height: auto; }
+#account-form { width: min(350px, 82%); margin: auto; padding: 38px 0; }
+#entry h1, #personal h1 { font-size: 26px; letter-spacing: -.055em; margin-bottom: 6px; }
+#entry-copy, #personal p, #accounts p { font-size: 14px; color: var(--text-sub); line-height: 1.7; word-break: keep-all; }
+#entry-copy { margin-bottom: 28px; }
+:is(#entry,#personal) label { display: block; margin: 16px 0; font-size: 14px; font-weight: 500; color: var(--text); }
+:is(#entry,#personal) input:not([type=checkbox]) {
+  display: block; width: 100%; height: 50px; margin-top: 7px; padding: 0 14px;
+  font-size: 16px; background: white; border: 1px solid #dfe2ed; border-radius: 14px;
+}
+#entry .remember { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 400; }
+#entry #remember-login { margin: 0; width: 20px; height: 20px; accent-color: var(--purple); }
+:is(#entry,#personal,#accounts,#loading-overlay) button {
+  font: inherit; color: var(--purple); cursor: pointer; background: transparent; border: 0;
+  min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600;
+}
+:is(#entry,#personal) button.primary {
+  width: 100%; border-radius: 28px; font-size: 16px; min-height: 52px;
+  background: var(--purple); color: white; margin-top: 6px;
+}
+#entry button:disabled { opacity: .6; }
+#switch-entry { display: block; margin: 10px auto 0; }
+#help-login { margin-top: 12px; font-size: 14px; color: var(--text-sub); }
+#help-login summary { cursor: pointer; padding: 8px 0; }
+#password-dialog { margin: auto; padding: 22px; width: min(92vw,390px); border: none; border-radius: 18px; }
+#password-dialog::backdrop { background: #15172e77; }
+#password-form label { display: block; margin: 14px 0; }
+#password-form input, #request-role { display: block; width: 100%; min-height: 44px; margin-top: 5px; }
+#password-form button, .change-password { padding: 12px 16px; border-radius: 10px; border: none; margin-top: 16px; cursor: pointer; }
+#password-form .primary { color: white; background: var(--purple); }
+#teacher-list > div, #account-list > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; overflow-wrap: anywhere; }
+#accounts select { width: auto; min-height: 44px; }
+#my-total { display: block; color: white; font-size: 26px; margin: 6px 0; }
+:is(#entry,#personal,#accounts) [role=alert] { font-size: 14px; color: #ad3f26; }
+#personal { width: min(580px,100%); margin: auto; padding: 20px 22px 60px; }
+.personal-head, #my-list > div, #account-list > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.personal-head { margin-bottom: 24px; }
+#personal h2 { font-size: 18px; margin: 32px 0 8px; }
+#check-code { display: block; font-size: 24px; margin: 24px 0; }
+.weekly {
+  padding: 28px 16px 0; text-align: center; border-radius: 22px;
+  background: linear-gradient(var(--purple) 75%, transparent 75%);
+}
+#personal .weekly h1 { font-size: 15px; color: white; font-weight: 500; letter-spacing: -.03em; }
+#my-count { display: block; font-size: clamp(21px,6vw,27px); color: white; letter-spacing: -.05em; }
+#my-sundays {
+  display: flex; justify-content: space-evenly; margin-top: 22px; background: white;
+  border-radius: 16px; box-shadow: 0 5px 20px #1b267312; padding: 16px 0;
+}
+#my-sundays span { flex: 1; font-size: 14px; font-weight: 700; }
+#my-sundays span + span { border-left: 1px solid var(--border); }
+#my-sundays small { display: block; color: var(--text-sub); margin-top: 5px; font-size: 12px; font-weight: 500; }
+#my-sundays .attended small { color: var(--purple); font-weight: 700; }
+#my-list { background: white; padding: 0 16px; border-radius: 16px; }
+#my-list p { padding: 20px 0; }
+#my-list > div:last-child { border: 0; }
+#my-list > div, #account-list > div { border-bottom: 1px solid var(--border); padding: 15px 0; font-size: 14px; overflow-wrap: anywhere; }
+#my-list > div { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 12px; }
+#my-list canvas { grid-row: 1 / 3; width: 38px; height: 38px; padding: 9px; border-radius: 13px; background: var(--purple-bg); }
+#my-list .early { background: #fff4db; }
+#my-list .points { background: #def8ef; }
+#my-list time { grid-area: 2 / 2; color: var(--text-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+#my-list span { grid-area: 1 / 2; font-weight: 600; }
+#my-list strong { grid-area: 1 / 3 / 3; color: var(--purple); font-size: 16px; }
+#accounts summary { cursor: pointer; font-weight: 700; }
+#account-list button:first-child { margin-left: auto; }
+#account-list button { flex-shrink: 0; }
+header { background: white; color: var(--dark); box-shadow: none; border-bottom: 1px solid var(--border); }
+header .header-refresh { font-size: 23px; }
+#mode-btn { background: var(--purple-bg); color: var(--purple); min-height: 40px; }
+.card { border: 1px solid var(--border); box-shadow: none; }
+.bottom-nav { box-shadow: none; }
+.btn-primary { background: var(--purple); box-shadow: none; }
+.btn-primary:hover, .stu-check-all:hover { background: #263ddd; box-shadow: none; }
+.btn-secondary:hover { background: #dee3ff; }
+.stat-card:not(.gold,.green), .nc-banner, .att-big-card, .profile-avatar { background: var(--purple); }
+.card-title, .step-label { color: var(--dark); }
+.step-block { background: #f7f8fc; }
+.btn, .mode-badge { border-radius: 24px; }
+.bottom-tab.active { background: white; border-top-color: transparent; }
+.top-nav .tab::before, .bottom-tab .tab-icon::before {
+  content: ""; display: inline-block; width: 20px; height: 20px;
+  mask: var(--icon) center / contain no-repeat; background: currentColor; vertical-align: middle;
+}
+.top-nav .tab::before { margin-right: 6px; width: 17px; height: 17px; }
+.top-nav .tab { padding-inline: 16px; }
+.tabs .tab { background: white; border: 0; border-bottom: 3px solid transparent; font-family: inherit; }
+.tabs .tab.active { border-color: var(--purple); }
+.home-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--purple); color: white; border-radius: 22px; padding: 32px;
+  margin: 4px 0 18px;
+}
+.home-hero h2 { font-size: 16px; font-weight: 500; }
+.home-hero strong { display: block; font-size: 38px; margin: 6px 0; letter-spacing: -.05em; }
+.home-hero p { font-size: 14px; color: #f3f6ff; white-space: pre; }
+.home-hero button, .home-action {
+  background: white; color: var(--dark); font: inherit; font-weight: 700;
+  cursor: pointer; border: 0; transition: background-color .15s, transform .15s;
+}
+.home-hero button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 26px; min-height: 54px; border-radius: 28px; color: #223bea;
+}
+.home-hero button::before { content: "+"; font: 24px Arial,sans-serif; }
+.home-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+.home-action {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start;
+  justify-content: space-between; gap: 14px; padding: 22px; border-radius: 18px;
+  min-height: 138px; border: 1px solid var(--border); font-size: 17px;
+}
+.action-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  background: var(--purple-bg); color: var(--purple);
+}
+.action-icon::before { content: ""; background: currentColor; width: 25px; height: 25px; mask: var(--icon) center / contain no-repeat; }
+.home-action:is([data-tab="attend"],[data-tab="ranking"]) .action-icon { background: #fff4d8; color: #b77400; }
+.home-action:is([data-tab="students"],[data-tab="newcomer"]) .action-icon { background: #e1f8ef; color: #108061; }
+.home-action:hover, .home-hero button:hover { background: #f9faff; }
+.home-action:active, .home-hero button:active { transform: scale(.97); }
+.teacher-mode .home-action[data-tab="newcomer"] {
+  grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start;
+  min-height: 76px;
+}
+#pending-count { position: absolute; top: 20px; right: 14px; color: var(--purple); font-size: 14px; }
+body[data-view="staff"] .search-input { padding-left: 12px !important; }
+.nc-step-line { margin-bottom: 0; }
+.absent-badge { display: block; margin-left: 0; color: #535967; opacity: 1; }
+.stamp .stamp-week { font-size: 15px; }
+.stamp .stamp-date, .stamp .stamp-plus { font-size: 12px; }
+@media (max-width: 768px) {
+  .home-hero { padding: 22px 18px; flex-wrap: wrap; border-radius: 18px; margin: 2px 0 14px; }
+  .home-hero strong { font-size: 32px; }
+  .home-hero h2 { font-size: 15px; }
+  .home-hero p { font-size: 13px; }
+  .home-hero button { padding: 0 17px; font-size: 15px; min-height: 50px; }
+  .home-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
+  .home-action { min-height: 112px; padding: 15px 17px; gap: 10px; font-size: 16px; }
+  .action-icon { width: 38px; height: 38px; border-radius: 12px; }
+  .action-icon::before { width: 22px; height: 22px; }
+  .bottom-nav .bottom-tab { font-size: 12px; letter-spacing: -.04em; }
+  body[data-view="staff"] .card { border-radius: 16px; }
+  body[data-view="staff"] .card-title { font-size: 17px; }
+  body[data-view="staff"] .step-label { font-size: 15px; }
+  body[data-view="staff"] :is(select, input:not([type=checkbox]), .btn, .filter-toggle-btn, .page-btn) {
+    min-height: 44px; max-width: 100%; min-width: 0;
+  }
+  body[data-view="staff"] :is(.form-group,.filter-group) :is(input,select) { font-size: 16px; }
+  body[data-view="staff"] .btn-full { min-height: 52px; font-size: 16px; }
+  .nc-step-line { margin-bottom: 0; }
+  .student-chip .btn { padding-inline: 10px; }
+  .modal-box { max-height: 90dvh; overflow-y: auto; }
+}
+@media (max-width: 365px) {
+  .home-hero button { width: 100%; }
+  .bottom-nav .bottom-tab { font-size: 11px; }
+}
+.bottom-tab .tab-icon { display: grid; place-items: center; width: 36px; height: 30px; border-radius: 9px; }
+.bottom-tab.active .tab-icon { background: var(--purple); color: white; transform: none; }
+#account-form h1, #entry-copy { text-align: center; }
+#entry input:focus, #personal input:focus { outline: 2px solid var(--purple); outline-offset: 1px; }
+#entry input::placeholder, #personal input::placeholder { color: #858a9b; }
+#personal .logout { color: var(--text-sub); }
+@media (max-width: 700px) {
+  body[data-view="login"] { display: block; padding: 0; background: white; }
+  #entry { display: block; border-radius: 0; box-shadow: none; min-height: 0; }
+  .welcome-art { padding-top: max(24px,env(safe-area-inset-top)); gap: 12px; background: white; border: 0; }
+  #chapel { width: min(68%, 285px, 31svh); }
+  #account-form { width: min(86%,400px); padding: 8px 0 24px; }
+  #entry-copy { margin-bottom: 20px; }
+  #personal { padding: max(14px,env(safe-area-inset-top)) 16px 40px; }
+  .weekly { padding-inline: 10px; }
+  #personal h2 { margin: 28px 0 14px 4px; }
+  #my-list { padding: 0 12px; }
+}
+@media (max-height: 660px) and (max-width: 700px) {
+  #chapel { width: 150px; }
+  .welcome-art { gap: 4px; padding-top: 14px; }
+  #account-form label { margin: 12px 0; }
+}

@@ -1,11 +1,12 @@
-import { kstToday } from "./utils.js?v=20261107-1";
+import { kstToday, escapeHTML } from "./utils.js?v=20261219-2";
+import { mayView } from "./settings.js?v=20261219-2";
 /**
  * summary.js
  * 월별 마일리지 정산 — 합계만 노출, 클릭 시 항목 + 출석횟수 펼침
  */
 
-import { recordList } from "./records.js?v=20261107-1";
-import { studentList, getStudent } from "./students.js?v=20261107-1";
+import { recordList } from "./records.js?v=20261219-2";
+import { studentList, getStudent } from "./students.js?v=20261219-2";
 
 const ACTIVITY_KEYS = [
   { key: "attend", label: "주일출석" },
@@ -28,7 +29,7 @@ function setThisMonth() {
 }
 
 function render() {
-  if (!window.authState?.isAdmin) return;
+  if (!mayView("summary")) return;
   const month    = document.getElementById("sel-month").value;
   const fTeacher = document.getElementById("sum-filter-teacher").value;
   const fGrade   = document.getElementById("sum-filter-grade").value;
@@ -36,7 +37,8 @@ function render() {
   const sortKey  = document.getElementById("sum-sort").value;
 
   const year = month ? month.slice(0,4) : String(kstToday().getFullYear());
-  const yearRecs = recordList.filter(r=>r.date.startsWith(year + '-'));
+  const active = new Set(studentList.map(s=>s.name));
+  const yearRecs = recordList.filter(r=>active.has(r.name) && r.date.startsWith(year + '-'));
   const monthRecs = month ? yearRecs.filter(r => r.date.startsWith(month)) : yearRecs;
   const prevRecs  = month ? yearRecs.filter(r => r.date < month + "-01") : [];
 
@@ -76,7 +78,7 @@ function renderTable(monthRecs, prevRecs, fTeacher, fGrade, fName, sortKey) {
   const empty = document.getElementById("summary-empty");
   tbody.innerHTML = "";
 
-  const map     = buildMap(monthRecs);
+  const map     = buildMap(monthRecs,studentList);
   const prevMap = buildPrevTotals(prevRecs);
 
   let rows = Object.entries(map).map(([name, d]) => {
@@ -122,13 +124,13 @@ function renderTable(monthRecs, prevRecs, fTeacher, fGrade, fName, sortKey) {
           </span>`).join("")}
       </div>` : `<div style="padding:12px 16px;font-size:12px;color:var(--text-sub)">활동 기록 없음</div>`;
 
-    tbody.innerHTML += `
+    tbody.insertAdjacentHTML("beforeend", `
       <tr class="sum-row ${isExpanded ? "expanded" : ""}"
-          onclick="window.summary.toggleRow('${d.name}')" style="cursor:pointer">
+          style="cursor:pointer">
         <td class="sum-name">
-          <strong style="color:${nameColor}">${d.name}</strong>
+          <strong style="color:${nameColor}">${escapeHTML(d.name)}</strong>
         </td>
-        <td><span class="badge ${GRADE_BADGE[d.grade] || "badge-purple"}" style="font-size:10px">${d.grade}</span></td>
+        <td><span class="badge ${GRADE_BADGE[d.grade] || "badge-purple"}" style="font-size:10px">${escapeHTML(d.grade)}</span></td>
         <td style="font-weight:900;color:var(--purple);font-size:13px">${d.total.toLocaleString()}P</td>
         <td style="color:var(--text-sub);font-size:11px">${d.cumTotal.toLocaleString()}P</td>
         <td class="sum-chevron">${isExpanded ? "▲" : "▼"}</td>
@@ -136,7 +138,9 @@ function renderTable(monthRecs, prevRecs, fTeacher, fGrade, fName, sortKey) {
       ${isExpanded ? `
       <tr class="sum-detail-row">
         <td colspan="5">${detailHtml}</td>
-      </tr>` : ""}`;
+      </tr>` : ""}`);
+    const tr=isExpanded?tbody.lastElementChild.previousElementSibling:tbody.lastElementChild;
+    tr.onclick=()=>toggleRow(d.name);
   });
 }
 
@@ -147,8 +151,9 @@ function toggleRow(name) {
 }
 
 // ── buildMap — attendCount, earlyCount 추가 ───────────────
-function buildMap(recs) {
-  const map = {};
+function buildMap(recs,students) {
+  const map = Object.create(null);
+  for(const s of students) map[s.name]={total:0,attendCount:0,earlyCount:0,attend:0,early:0,fri:0,choir:0,guide:0,prayer:0,friend:0,etc:0};
   recs.forEach(r => {
     if (!map[r.name]) map[r.name] = {
       attend:0, early:0, fri:0, choir:0, guide:0, prayer:0, friend:0, etc:0,
@@ -157,9 +162,9 @@ function buildMap(recs) {
     const m = map[r.name];
     switch (r.activity) {
       case "주일예배 출석":
-        m.attend += 100;
+        if (!r.earlybird) m.attend += r.pts;
         m.attendCount += 1;
-        if (r.earlybird) { m.early += 50; m.earlyCount += 1; }
+        if (r.earlybird) { m.early += r.pts; m.earlyCount += 1; }
         break;
       case "금요기도회 참석":      m.fri    += r.pts; break;
       case "주일예배 찬양팀 섬김": m.choir  += r.pts; break;
@@ -174,7 +179,7 @@ function buildMap(recs) {
 }
 
 function buildPrevTotals(prevRecs) {
-  const map = {};
+  const map = Object.create(null);
   prevRecs.forEach(r => { map[r.name] = (map[r.name] || 0) + r.pts; });
   return map;
 }

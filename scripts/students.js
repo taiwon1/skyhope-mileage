@@ -1,4 +1,4 @@
-import { kstToday } from "./utils.js?v=20261107-1";
+import { kstToday } from "./utils.js?v=20261219-2";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
@@ -7,7 +7,8 @@ import { kstToday } from "./utils.js?v=20261107-1";
  *        → body.readonly 일 때 자동으로 숨김, 관리자 모드 전환 시 즉시 표시
  */
 
-import { db } from "./firebase.js?v=20261107-1";
+import { db } from "./firebase.js?v=20261219-2";
+import { logChange } from "./history.js?v=20261219-2";
 import {
   collection,
   doc,
@@ -20,7 +21,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261107-1";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261219-2";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];
@@ -67,7 +68,7 @@ async function add() {
       if ((await tx.get(ref)).exists()) throw Error('이미 있는 학생입니다');
       if (!window.authState.isAdmin) throw Error('관리자 모드에서만 가능합니다');
       tx.set(ref, {
-      name,
+      qrToken:null, name,
       gender,
       grade,
       teacher,
@@ -87,6 +88,10 @@ async function add() {
 // ── 학생 삭제 (관련 활동기록 일괄 삭제) ────────────────────
 async function remove(name) {
   if (!window.authState.isAdmin) return;
+  if (getStudent(name).accountUid) {
+    alert("학생 계정 관리에서 연결을 먼저 해제해주세요.");
+    return;
+  }
   try {
   // 해당 학생의 기록 수 먼저 조회
   const recSnap = await getDocs(
@@ -103,15 +108,17 @@ async function remove(name) {
     if (!window.authState.isAdmin) return;
     // Keep the student until all activity batches have succeeded, so failed deletion can be retried.
     const docs = [...recSnap.docs];
-    while (docs.length > 400) {
+    const erase = (batch,d)=>{batch.delete(d.ref); logChange(batch,d.ref,d.data(),null);};
+    while (docs.length > 100) {
       const chunk = writeBatch(db);
-      docs.splice(0,400).forEach(d=>chunk.delete(d.ref));
+      docs.splice(0,100).forEach(d=>erase(chunk,d));
       await chunk.commit();
       if (!window.authState.isAdmin) return;
     }
     const batch = writeBatch(db);
     batch.delete(doc(db, "students", name));
-    docs.forEach((d) => batch.delete(d.ref));
+    batch.delete(doc(db, "qrSecrets", name));
+    docs.forEach((d) => erase(batch,d));
     await batch.commit();
   } catch (e) {
     alert("삭제 실패: " + e.message);
@@ -125,7 +132,7 @@ function openEditModal(name) {
   if (!stu) return;
 
   document.getElementById("edit-student-name").value = name;
-  document.getElementById("edit-modal-name").textContent = `👤 ${name}`;
+  document.getElementById("edit-modal-name").textContent = `${name}`;
   document.getElementById("edit-gender").value = stu.gender || "";
   document.getElementById("edit-grade").value = stu.grade || "";
   document.getElementById("edit-teacher").value = stu.teacher || "";
@@ -221,16 +228,16 @@ function render() {
             const isAbsent = !lastDate || lastDate < oneMonthAgoStr;
             const absentClass = isAbsent ? " chip-absent" : "";
             const absentBadge = isAbsent
-              ? `<span class="absent-badge" title="${lastDate ? lastDate + " 마지막 출석" : "출석 기록 없음"}">💤</span>`
+              ? `<span class="absent-badge" title="${lastDate ? lastDate + " 마지막 출석" : "출석 기록 없음"}">장기 미출석</span>`
               : "";
             return `
           <div class="student-chip${s.gender ? ` chip-${s.gender}` : ``}${absentClass}">
             <div class="student-chip-info" onclick="window.profile.open('${s.name}')" style="cursor:pointer">
-              <span class="student-chip-name">👤 ${s.name} ${absentBadge}</span>
+              <span class="student-chip-name">${s.name} ${absentBadge}</span>
               <span class="student-chip-meta">${s.grade || "학년 미지정"}</span>
             </div>
             <button class="btn btn-edit btn-sm admin-only"
-              onclick="window.students.openEditModal('${s.name}')">✏️ 수정</button>
+              onclick="window.students.openEditModal('${s.name}')">수정</button>
             <button class="btn btn-danger btn-sm admin-only"
               onclick="window.students.remove('${s.name}')">삭제</button>
           </div>`;
@@ -278,10 +285,12 @@ export function getStudent(name) {
 
 // ── Firestore 실시간 리스너 ───────────────────────────────
 export function startListener() {
-  onSnapshot(collection(db, "students"), (snap) => {
+  const students=collection(db,"students");
+  onSnapshot(window.authState.isAdmin?students:query(students,where("qrToken","==",null)), (snap) => {
     studentList = snap.docs
       .map((d) => d.data())
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    window.dispatchEvent(new Event("students-updated"));
     render();
     updateNameSelect();
     window.newcomer?.populateGuideSelect();

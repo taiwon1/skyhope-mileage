@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyHope · 모바일 디자인 검토</title>
+<style>
+@font-face{font-family:Pretendard;src:url(/styles/pretendard.woff2)}
+*{box-sizing:border-box}body{margin:0;color:#19233b;background:#e8edf5;font:15px Pretendard,sans-serif;letter-spacing:-.025em}
+body,main{min-height:100dvh}main{display:flex;align-items:center;justify-content:center;gap:clamp(30px,6vw,108px);padding:20px}
+aside{width:276px}h1{font-size:28px;letter-spacing:-.055em;margin:10px 0 12px}p{line-height:1.6;color:#54637d;margin:10px 0 18px;word-break:keep-all}
+b{color:#3056e8;font-weight:820;font-size:20px}button,select,textarea{font:inherit;color:inherit;letter-spacing:inherit;border:none;border-radius:12px;background:white;padding:12px;cursor:pointer;min-height:44px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:7px}nav button{font-weight:650}nav button[aria-pressed=true]{background:#3254e9;color:white}
+.tools{display:flex;gap:7px;margin-top:10px}select{flex:1;min-width:0}label{display:block;margin:25px 0 8px;font-weight:650}textarea{width:100%;cursor:text;resize:vertical;line-height:1.5}#copy{width:100%;background:#233250;color:white;margin-top:6px}
+small{display:block;color:#647189;line-height:1.6;margin-top:9px}
+iframe{display:block;background:white;border:0;border-radius:29px;box-shadow:0 0 0 6px #182138,0 22px 52px #12204726;width:390px;max-width:100%;height:min(844px,calc(100dvh - 52px))}
+@media(max-width:790px){main{flex-direction:column;gap:12px;justify-content:flex-start;padding:12px}aside{width:min(100%,480px)}b,h1,p,aside>label,textarea,#copy,small{display:none}nav{grid-template-columns:repeat(4,1fr);gap:4px}nav button{font-size:13px;padding:5px 1px;min-height:37px}iframe{height:calc(100dvh - 116px);box-shadow:0 0 0 2px #cfd7e6;border-radius:16px}.tools{margin-top:6px}.tools>*{min-height:32px;font-size:13px;padding:5px 10px}}
+#memo{display:none}
+@media(max-width:790px){
+  #memo{display:block;background:#233250;color:white}
+  aside.editing :is(label,textarea,#copy,small){display:block}
+  aside.editing label{margin-top:12px}
+  main:has(aside.editing) iframe{height:max(300px,calc(100dvh - 360px))}
+}
+</style></head>
+<body><main><aside><b>SkyHope</b><h1>모바일 화면 검토</h1>
+<p>역할을 바꿔가며 메뉴를 눌러보세요. 가상 데이터로만 동작하며 화면을 다시 열면 초기화됩니다.</p>
+<nav aria-label="역할"><button data-role="student">학생</button><button data-role="teacher">교사</button><button data-role="manager">공통 관리자</button><button data-role="admin">최고관리자</button></nav>
+<div class="tools"><select aria-label="화면 너비"><option value="320">320px · 소형</option><option value="360">360px</option><option value="390" selected>390px · 기본</option><option value="430">430px · 대형</option></select><button id="reset">처음으로</button><button id="memo">피드백</button></div>
+<label for="notes">화면별 피드백</label><textarea id="notes" rows="4" placeholder="바꾸고 싶은 부분을 적어두세요."></textarea><button id="copy">전체 피드백 복사</button>
+<small>메모는 이 브라우저에만 저장됩니다. 복사한 내용을 채팅에 붙여넣어 주세요.</small></aside>
+<iframe title="모바일 미리보기" allow="camera"></iframe></main>
+<script>
+const frame=document.querySelector('iframe'),tabs=[...document.querySelectorAll('[data-role]')],note=document.querySelector('#notes'),size=document.querySelector('select'),copy=document.querySelector('#copy');
+let role;
+document.querySelector('#memo').onclick=e=>{const expanded=document.querySelector('aside').classList.toggle('editing');e.target.textContent=expanded?'접기':'피드백';if(expanded)note.focus()};
+function open(){role=tabs.some(b=>b.dataset.role===location.hash.slice(1))?location.hash.slice(1):"student";tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===role)));frame.src='/demo?role='+role;note.value=localStorage.getItem('feedback-'+role)||''}
+tabs.forEach(b=>b.onclick=()=>location.hash=b.dataset.role);
+window.onhashchange=open;document.querySelector('#reset').onclick=open;
+size.onchange=()=>frame.style.width=size.value+'px';
+note.oninput=()=>localStorage.setItem('feedback-'+role,note.value);
+copy.onclick=async()=>{const message=tabs.map(b=>[b.textContent,localStorage.getItem('feedback-'+b.dataset.role)]).filter(pair=>pair[1]?.trim()).map(pair=>'['+pair[0]+'] '+pair[1]).join('\n');
+if(message){try{await navigator.clipboard.writeText(message);copy.textContent='복사했어요'}catch{window.prompt('피드백을 복사해주세요',message)}}else copy.textContent='메모를 먼저 작성해주세요';
+setTimeout(()=>copy.textContent='전체 피드백 복사',1800)};
+open();
+</script></body></html>

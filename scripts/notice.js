@@ -9,15 +9,19 @@
  *   recordDate   (새친구 — 활동기록 날짜, "YYYY-MM-DD")
  */
 
-import { db } from "./firebase.js?v=20261107-1";
+import { db } from "./firebase.js?v=20261219-2";
 import {
   collection, addDoc, deleteDoc, doc,
   onSnapshot, orderBy, query, serverTimestamp,
   setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261107-1";
-import { recordList } from "./records.js?v=20261107-1";
-import { studentList } from "./students.js?v=20261107-1";
+import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261219-2";
+
+function noticeText(value) {
+  return escapeHTML(value).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu, "").trim();
+}
+import { recordList } from "./records.js?v=20261219-2";
+import { studentList } from "./students.js?v=20261219-2";
 
 let noticeList = null;
 let newcomerPage = 1;
@@ -42,7 +46,7 @@ function fmtDate(ts) {
 
 // ── 일반 공지 등록 ────────────────────────────────────────
 async function add() {
-  if (!window.authState?.isAdmin) {
+  if (!window.authState?.isAdmin && !window.authState?.isManager) {
     showAlert("notice", "관리자 모드에서만 가능합니다", "error"); return;
   }
   const title   = document.getElementById("notice-title").value.trim();
@@ -52,9 +56,10 @@ async function add() {
 
   try {
     await addDoc(collection(db, "notices"), {
-      type: "notice", title, content, createdAt: serverTimestamp(),
+      type: "notice", title, content, studentVisible:document.getElementById("notice-public").checked, createdAt: serverTimestamp(),
     });
     document.getElementById("notice-title").value   = "";
+    document.getElementById("notice-public").checked=false;
     document.getElementById("notice-content").value = "";
     showAlert("notice", "공지가 등록되었습니다!", "success");
   } catch (e) {
@@ -72,12 +77,12 @@ async function addNewcomer() {
   if (!validName(name)) { showAlert("notice", "올바른 새친구 이름을 입력해주세요", "error"); return; }
   if (!validDate(date)) { showAlert("notice", "오늘까지의 등록 날짜를 선택해주세요", "error"); return; }
 
-  const content = `${name} 친구가 고등부 가족이 되었습니다! 따뜻하게 맞이해주세요 🎉`;
+  const content = `${name} 친구가 고등부 가족이 되었습니다! 따뜻하게 맞이해주세요 `;
 
   try {
     await addDoc(collection(db, "notices"), {
       type: "newface",
-      title: `🎉 새친구 ${name}`,
+      title: `새친구 ${name}`,
       content,
       newcomerName: name,
       recordDate: date,
@@ -85,7 +90,7 @@ async function addNewcomer() {
     });
     document.getElementById("newcomer-name").value = "";
     document.getElementById("newcomer-date").value = "";
-    showAlert("notice", `${name} 새친구 환영 게시물이 등록되었습니다! 🎉`, "success");
+    showAlert("notice", `${name} 새친구 환영 게시물이 등록되었습니다! `, "success");
   } catch (e) {
     showAlert("notice", "등록 실패: " + e.message, "error");
   }
@@ -93,8 +98,9 @@ async function addNewcomer() {
 
 // ── 삭제 ─────────────────────────────────────────────────
 async function remove(id, source) {
-  if (!window.authState?.isAdmin) return;
-  if (!confirm("이 환영 게시물을 숨길까요?\n(활동기록은 유지됩니다)")) return;
+  const general=source!=="record" && noticeList?.some(n=>n._id===id && n.type==="notice");
+  if (!window.authState?.isAdmin && !(window.authState?.isManager && general)) return;
+  if (!confirm(general ? "이 공지를 삭제할까요?" : "이 환영 게시물을 숨길까요?\n(활동기록은 유지됩니다)")) return;
   try {
     if (source === "record") {
       // records는 숨김 목록에 추가 (실제 삭제 안 함)
@@ -160,19 +166,19 @@ function render() {
   } else {
     nfEmpty.style.display = "none";
     const GREETINGS = [
-      (name) => `${name} 친구, 하늘소망 고등부에 온 걸 진심으로 환영해! 🙌 함께해서 정말 기뻐!`,
-      (name) => `와! ${name} 친구가 왔다! 🎊 우리 고등부가 더 빛날 것 같아. 잘 왔어!`,
-      (name) => `${name} 친구, 이제 우리 가족이 됐어! 💛 편하게 지내고 좋은 추억 많이 만들자!`,
-      (name) => `${name} 친구를 기다리고 있었어! ✨ 하늘소망 고등부와 함께 멋진 시간 보내자!`,
+      (name) => `${name} 친구, 하늘소망 고등부에 온 걸 진심으로 환영해! 함께해서 정말 기뻐!`,
+      (name) => `와! ${name} 친구가 왔다! 우리 고등부가 더 빛날 것 같아. 잘 왔어!`,
+      (name) => `${name} 친구, 이제 우리 가족이 됐어! 편하게 지내고 좋은 추억 많이 만들자!`,
+      (name) => `${name} 친구를 기다리고 있었어! 하늘소망 고등부와 함께 멋진 시간 보내자!`,
     ];
 
     const PALETTES = [
-      { bg: "linear-gradient(135deg,#fdf4ff,#fce7f3)", border: "#f9a8d4", nameColor: "#be185d", dateColor: "#9d174d", msgColor: "#831843", emoji: "🎉" },
-      { bg: "linear-gradient(135deg,#eff6ff,#dbeafe)", border: "#93c5fd", nameColor: "#1d4ed8", dateColor: "#1e40af", msgColor: "#1e3a8a", emoji: "🎊" },
-      { bg: "linear-gradient(135deg,#f0fdf4,#dcfce7)", border: "#86efac", nameColor: "#15803d", dateColor: "#166534", msgColor: "#14532d", emoji: "✨" },
-      { bg: "linear-gradient(135deg,#fffbeb,#fef3c7)", border: "#fcd34d", nameColor: "#b45309", dateColor: "#92400e", msgColor: "#78350f", emoji: "🌟" },
-      { bg: "linear-gradient(135deg,#fff1f2,#ffe4e6)", border: "#fca5a5", nameColor: "#dc2626", dateColor: "#b91c1c", msgColor: "#991b1b", emoji: "💫" },
-      { bg: "linear-gradient(135deg,#f5f3ff,#ede9fe)", border: "#c4b5fd", nameColor: "#7c3aed", dateColor: "#6d28d9", msgColor: "#5b21b6", emoji: "🎈" },
+      { bg: "linear-gradient(135deg,#fdf4ff,#fce7f3)", border: "#f9a8d4", nameColor: "#be185d", dateColor: "#9d174d", msgColor: "#831843" },
+      { bg: "linear-gradient(135deg,#eff6ff,#dbeafe)", border: "#93c5fd", nameColor: "#1d4ed8", dateColor: "#1e40af", msgColor: "#1e3a8a" },
+      { bg: "linear-gradient(135deg,#f0fdf4,#dcfce7)", border: "#86efac", nameColor: "#15803d", dateColor: "#166534", msgColor: "#14532d" },
+      { bg: "linear-gradient(135deg,#fffbeb,#fef3c7)", border: "#fcd34d", nameColor: "#b45309", dateColor: "#92400e", msgColor: "#78350f" },
+      { bg: "linear-gradient(135deg,#fff1f2,#ffe4e6)", border: "#fca5a5", nameColor: "#dc2626", dateColor: "#b91c1c", msgColor: "#991b1b" },
+      { bg: "linear-gradient(135deg,#f5f3ff,#ede9fe)", border: "#c4b5fd", nameColor: "#7c3aed", dateColor: "#6d28d9", msgColor: "#5b21b6" },
     ];
 
     // 페이지네이션
@@ -205,11 +211,10 @@ function render() {
         background:${palette.bg};
         border-color:${palette.border};
       ">
-        <div class="newface-balloon">${palette.emoji}</div>
         <div class="newface-info">
-          <div class="newface-name" style="color:${palette.nameColor}">${escapeHTML(name)} ${gradeTag}${teacherTag}</div>
+          <div class="newface-name" style="color:${palette.nameColor}">${noticeText(name)} ${gradeTag}${teacherTag}</div>
           <div class="newface-date" style="color:${palette.dateColor}">${date} 등록</div>
-          <div class="newface-msg"  style="color:${palette.msgColor}">${n.content ? escapeHTML(n.content) : greet}</div>
+          <div class="newface-msg"  style="color:${palette.msgColor}">${n.content ? noticeText(n.content) : greet}</div>
         </div>
         ${canDel ? `<button class="btn btn-danger btn-sm admin-only"
           onclick="window.notice.remove('${n._id}','${n.source || "notice"}')">숨기기</button>` : ""}
@@ -246,14 +251,14 @@ function render() {
     ntWrap.innerHTML = ntSlice.map(n => `
       <div class="notice-card">
         <div class="notice-card-header">
-          <div class="notice-card-title">📢 ${escapeHTML(n.title)}</div>
+          <div class="notice-card-title">${n.studentVisible ? "[학생 공개] " : ""}${noticeText(n.title)}</div>
           <div style="display:flex;align-items:center;gap:8px">
             <span class="notice-date">${fmtDate(n.createdAt)}</span>
-            ${isAdmin ? `<button class="btn btn-danger btn-sm admin-only"
+            ${isAdmin || (window.authState?.isManager && n.type==="notice") ? `<button class="btn btn-danger btn-sm"
               onclick="window.notice.remove('${n._id}')">삭제</button>` : ""}
           </div>
         </div>
-        <div class="notice-card-content">${escapeHTML(n.content).replace(/\n/g, "<br>")}</div>
+        <div class="notice-card-content">${noticeText(n.content).replace(/\n/g, "<br>")}</div>
       </div>`).join("");
   }
 }
