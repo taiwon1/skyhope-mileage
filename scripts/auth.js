@@ -4,16 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261219-2";
-import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261219-2";
-import { init } from "./app.js?v=20261219-2";
-import { setupStation } from "./station.js?v=20261219-2";
-import { setupIllustrations } from "./illustration.js?v=20261219-2";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261219-2";
-import { initYears } from "./history.js?v=20261219-2";
-import { watchSettings } from "./settings.js?v=20261219-2";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261219-2";
-import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261219-2";
+import { db } from "./firebase.js?v=20261222-1";
+import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261222-1";
+import { init } from "./app.js?v=20261222-1";
+import { renderStats } from "./student-stats.js?v=20261222-1";
+import { setupStation } from "./station.js?v=20261222-1";
+import { setupIllustrations } from "./illustration.js?v=20261222-1";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261222-1";
+import { initYears } from "./history.js?v=20261222-1";
+import { watchSettings } from "./settings.js?v=20261222-1";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261222-1";
+import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261222-1";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -228,6 +229,10 @@ function watchAccount(uid) {
     linkedName = name;
     stopRecords?.();
     stopNotices?.();
+    byId("my-class").open=false;
+    byId("my-class-body").replaceChildren();
+    byId("my-attendance").replaceChildren();
+    byId("my-trend").replaceChildren();
     const notices=byId("my-notices").querySelector("div");
     notices.replaceChildren();
     byId("my-list").replaceChildren();
@@ -261,6 +266,29 @@ function element(tag, text) {
   return node;
 }
 
+let classRequest=0;
+byId("my-class").ontoggle=async event=>{
+  const panel=event.currentTarget;
+  const target=byId("my-class-body");
+  const request=++classRequest, student=linkedName;
+  target.replaceChildren();
+  if(!panel.open || !student)return;
+  target.textContent="우리 반을 확인하고 있어요.";
+  const current=()=>panel.open && request===classRequest && linkedName===student;
+  try {
+    const {getFunctions,httpsCallable}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
+    const {data}=await httpsCallable(getFunctions(undefined,"asia-northeast3"),"getMyClass")({});
+    if(!current())return;
+    target.replaceChildren(element("strong",[data.grade,data.teacher?"담임 "+data.teacher:"반 배정 전"].filter(Boolean).join(" · ")));
+    if(!data.teacher)return;
+    const list=element("ul","");
+    for(const name of data.friends)list.append(element("li",name));
+    target.append(element("p",data.friends.length?"반 친구 "+data.friends.length+"명":"아직 등록된 반 친구가 없어요."),list);
+  }catch{
+    if(current())target.textContent="반 정보를 불러오지 못했어요. 닫았다가 다시 열어 주세요.";
+  }
+};
+
 function renderActivity(records) {
   const today = toLocalDate();
   const year = today.slice(0, 4);
@@ -269,6 +297,7 @@ function renderActivity(records) {
   const dates = new Set(attendanceRecords(current).map(record => record.date));
   const total = current.reduce((sum, row) => sum + Number(row.pts || 0), 0);
   byId("my-total").textContent = total.toLocaleString("ko-KR") + "P";
+  renderStats(byId("my-attendance"),byId("my-trend"),current);
   const sunday = kstToday();
   sunday.setDate(1);
   sunday.setDate(1 + (7 - sunday.getDay()) % 7);

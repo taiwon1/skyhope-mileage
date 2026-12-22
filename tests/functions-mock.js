@@ -1,6 +1,14 @@
 // Only served in the isolated browser fixtures. Never issues a real credential.
 export const getFunctions=()=>({});
 export const httpsCallable=(_,name)=>async data=>{
+  if(name==="getMyClass"){
+    const {students,accounts}=window.__db.state;
+    const uid=JSON.parse(sessionStorage.getItem("test-user")).uid;
+    const me=students[accounts[uid].name];
+    if(me.accountUid!==uid)throw Error("연결 확인");
+    const friends=Object.values(students).filter(s=>me.teacher && s.teacher===me.teacher && s.name!==me.name).map(s=>s.name);
+    return {data:{teacher:me.teacher||"",grade:me.grade||"",friends}};
+  }
   if(name==="scanAttendance"){
     const {state,emit}=window.__db;
     const {token,date,localTime}=data;

@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261219-2" />
-  <link rel="stylesheet" href="styles/account.css?v=20261219-2">
-  <link rel="stylesheet" href="styles/qr.css?v=20261219-2">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261219-2">
+  <link rel="stylesheet" href="styles/main.css?v=20261222-1" />
+  <link rel="stylesheet" href="styles/account.css?v=20261222-1">
+  <link rel="stylesheet" href="styles/qr.css?v=20261222-1">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261222-1">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -20,7 +20,7 @@
   </div>
 
   <!-- 학생 프로필 모달 -->
-  <div id="profile-modal"></div>
+  <dialog id="profile-modal" aria-labelledby="profile-title"></dialog>
 
   <!-- 스탬프 입력 모달 -->
   <div id="stamp-modal">
@@ -275,6 +275,14 @@
         <strong id="my-count"></strong>
         <div id="my-sundays"></div>
       </div>
+      <details id="my-class">
+        <summary>우리 반</summary>
+        <div id="my-class-body" role="status"></div>
+      </details>
+      <section class="my-stats" aria-label="내 마일리지와 출석률">
+        <div id="my-attendance"></div>
+        <div id="my-trend"></div>
+      </section>
       <details id="my-notices"><summary>공지사항</summary><div></div></details>
       <h2>올해 활동 기록</h2>
       <div id="my-list" class="recent-only"></div>
@@ -984,17 +992,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261219-2"></script>
-  <script type="module" src="scripts/utils.js?v=20261219-2"></script>
-  <script type="module" src="scripts/students.js?v=20261219-2"></script>
-  <script type="module" src="scripts/records.js?v=20261219-2"></script>
-  <script type="module" src="scripts/summary.js?v=20261219-2"></script>
-  <script type="module" src="scripts/ranking.js?v=20261219-2"></script>
-  <script type="module" src="scripts/profile.js?v=20261219-2"></script>
-  <script type="module" src="scripts/notice.js?v=20261219-2"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261219-2"></script>
-  <script type="module" src="scripts/attendance.js?v=20261219-2"></script>
-  <script type="module" src="scripts/auth.js?v=20261219-2"></script>
+  <script type="module" src="scripts/firebase.js?v=20261222-1"></script>
+  <script type="module" src="scripts/utils.js?v=20261222-1"></script>
+  <script type="module" src="scripts/students.js?v=20261222-1"></script>
+  <script type="module" src="scripts/records.js?v=20261222-1"></script>
+  <script type="module" src="scripts/summary.js?v=20261222-1"></script>
+  <script type="module" src="scripts/ranking.js?v=20261222-1"></script>
+  <script type="module" src="scripts/profile.js?v=20261222-1"></script>
+  <script type="module" src="scripts/notice.js?v=20261222-1"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261222-1"></script>
+  <script type="module" src="scripts/attendance.js?v=20261222-1"></script>
+  <script type="module" src="scripts/auth.js?v=20261222-1"></script>
 
 </body>
 </html>

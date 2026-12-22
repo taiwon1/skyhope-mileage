@@ -185,6 +185,27 @@ exports.issueInvitation=onCall(options,async request=>{
 const scan=require("./scan");
 exports.scanAttendance=onCall(options,request=>scan(db,request));
 
+// Class membership comes only from the signed-in student's linked roster row.
+exports.getMyClass=onCall(options,async request=>{
+  const uid=request.auth?.uid, signed=request.auth?.token?.auth_time;
+  if(!uid || !Number.isInteger(signed))throw denied();
+  return db.runTransaction(async tx=>{
+    const state=(await tx.get(recovery(uid))).data();
+    if(state && (state.phase!=="done" || signed<=state.after))throw denied();
+    const account=(await tx.get(db.collection("accounts").doc(uid))).data();
+    if(account?.status!=="approved" || !validId(account.name))throw denied();
+    const student=(await tx.get(db.collection("students").doc(account.name))).data();
+    if(student?.accountUid!==uid || student.name!==account.name)throw denied();
+    const teacher=student.teacher;
+    const grade=student.grade||"";
+    if(typeof teacher!=="string" || !teacher.trim())return {grade,teacher:"",friends:[]};
+    const rows=await tx.get(db.collection("students").where("teacher","==",teacher));
+    const friends=rows.docs.filter(d=>d.id!==account.name && d.get("name")===d.id)
+      .map(d=>d.id).sort((a,b)=>a.localeCompare(b,"ko"));
+    return {grade,teacher,friends};
+  });
+});
+
 // Explicit, repeatable upgrade for rosters from before the QR separation.
 exports.preparePrivateQr=onCall(options,async request=>{
   const uid=request.auth?.uid, signed=request.auth?.token?.auth_time;

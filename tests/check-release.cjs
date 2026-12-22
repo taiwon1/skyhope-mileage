@@ -32,7 +32,7 @@ for (const file of app) {
 }
 assert.equal(versions.size,1,'Mixed asset versions');
 const names = Object.keys(require('../functions'));
-for(const handler of ['issueInvitation','issueTemporaryPassword','changeTemporaryPassword','startAcademicYear','scanAttendance','preparePrivateQr','staffPush','sundayAtSix','sundayQueueResolved','sundayReportsPush','sundayPendingPush'])
+for(const handler of ['issueInvitation','issueTemporaryPassword','changeTemporaryPassword','startAcademicYear','scanAttendance','preparePrivateQr','getMyClass','staffPush','sundayAtSix','sundayQueueResolved','sundayReportsPush','sundayPendingPush'])
   assert(names.includes(handler),'Missing function: '+handler);
 assert.equal(JSON.parse(read('firebase.json')).functions.runtime,'nodejs'+JSON.parse(read('functions/package.json')).engines.node);
 assert(read('scripts/firebase.js').includes('"skyhope-mileage"'));

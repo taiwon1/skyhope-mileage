@@ -1,8 +1,8 @@
-import { db } from "./firebase.js?v=20261219-2";
-import { createRecord,logChange } from "./history.js?v=20261219-2";
-import { policy,points } from "./settings.js?v=20261219-2";
-import { getStudent,studentList } from "./students.js?v=20261219-2";
-import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261219-2";
+import { db } from "./firebase.js?v=20261222-1";
+import { createRecord,logChange } from "./history.js?v=20261222-1";
+import { policy,points } from "./settings.js?v=20261222-1";
+import { getStudent,studentList } from "./students.js?v=20261222-1";
+import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261222-1";
 import { collection, doc, onSnapshot, query, where, getDocsFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -22,7 +22,7 @@ export function newToken() {
 }
 
 async function showPass(name, token, valid) {
-  const {default: generate} = await import("./qr-generator.js?v=20261219-2");
+  const {default: generate} = await import("./qr-generator.js?v=20261222-1");
   if (!valid()) return;
   const qr = generate(0,"M");
   qr.addData(prefix + token);
@@ -352,7 +352,7 @@ async function camera() {
   $("camera").textContent="카메라 중지";
   feedback("카메라 권한을 허용해주세요.");
   try {
-    await import("./qr-reader.js?v=20261219-2");
+    await import("./qr-reader.js?v=20261222-1");
     if (id!==cameraId) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
     if (id!==cameraId) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -393,7 +393,7 @@ async function upload() {
   $("upload").disabled=true;
   feedback("이미지 확인 중…");
   try {
-    await import("./qr-reader.js?v=20261219-2");
+    await import("./qr-reader.js?v=20261222-1");
     const image=new Image();
     image.src=url;
     await image.decode();

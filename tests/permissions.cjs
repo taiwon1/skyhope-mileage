@@ -316,6 +316,17 @@ async function browserCheck(){
   await browserCheck();
   await seed();
   await matrix();
+  const getClass=uid=>api.getMyClass.run({auth:uid?{uid,token:{auth_time:Math.floor(Date.now()/1000)}}:null,data:{teacher:'김하늘T',name:other}});
+  for(const uid of [null,'unlinked','manager'])await assert.rejects(getClass(uid),{code:'permission-denied'});
+  const peer=db.doc('students/같은반');
+  await peer.set({name:'같은반',teacher:'박태원T',qrToken:null,accountUid:'hidden'});
+  report('본인 반 친구 이름만 반환',await getClass('student'),{grade:'1학년',teacher:'박태원T',friends:['같은반']});
+  await db.doc('students/'+name).update({teacher:''});
+  report('반 미배정 명단 비공개',(await getClass('student')).friends,[]);
+  await db.doc('students/'+name).update({teacher:'박태원T',accountUid:'different'});
+  await assert.rejects(getClass('student'),{code:'permission-denied'});
+  await db.doc('students/'+name).update({accountUid:'student'});
+  await peer.delete();
   await db.doc("staff/teacher").set({role:"teacher",name:people.teacher,teacher:"박태원T"});
   await db.doc("staff/manager").set({role:"manager",name:people.manager,teacher:""});
   await db.doc('students/구학생').set({name:'구학생',qrToken:'c'.repeat(32),accountUid:'old'});

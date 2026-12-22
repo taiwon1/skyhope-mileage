@@ -84,7 +84,7 @@ export function setupIllustrations() {
     brush.stroke(new Path2D(icons[name]));
     return icon;
   }
-  const menuIcons={"qr-mine":"scan","qr-open":"scan","quick-attend":"plus","year-open":"archive","settings-open":"settings","my-notices":"notice","public-summary":"summary","public-ranking":"ranking","compose-shortcut":"record"};
+  const menuIcons={"qr-mine":"scan","qr-open":"scan","quick-attend":"plus","year-open":"archive","settings-open":"settings","my-notices":"notice","my-class":"students","public-summary":"summary","public-ranking":"ranking","compose-shortcut":"record"};
   document.querySelectorAll("[data-tab], #quick-accounts, .change-password,"+Object.keys(menuIcons).map(id=>"#"+id).join(",")).forEach(button => {
     const icon = lineIcon(button.dataset.tab || menuIcons[button.id] || (button.classList.contains("change-password")?"lock":"accounts"), "#ffffff");
     const url = 'url("' + icon.toDataURL() + '")';
