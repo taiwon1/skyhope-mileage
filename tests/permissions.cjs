@@ -157,6 +157,16 @@ async function matrix(){
     await db.doc(p).set({name:role==='teacher'?name:other,date:sunday});
     await check(role,p,true,null,'DELETE');
   }
+  await db.doc('staff/teacher').update({teacher:''});
+  await check('teacher','students/가학생',true);
+  await check('teacher','attendanceQueue/own',true);
+  await check('teacher','attendanceQueue/own',false,null,'DELETE');
+  await check('teacher','records/general-manual',false,attendance(name,'teacher'));
+  await check('teacher','records/general-qr',false,{...attendance(name,'teacher'),scanTime:'09:30:00'});
+  await check('teacher','records/adjust-other',false,correction(other));
+  await check('teacher','records/general-activity',true,record(name));
+  await check('teacher','records/general-activity',true,null,'DELETE');
+  await db.doc('staff/teacher').update({teacher:'박태원T'});
   await check('teacher','records/base-teacher',true,null,'DELETE');
   await check('manager','records/own',true,null,'DELETE');
   await db.doc('students/'+name).update({accountUid:'replacement'});

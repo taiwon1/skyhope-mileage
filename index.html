@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261227-1" />
-  <link rel="stylesheet" href="styles/account.css?v=20261227-1">
-  <link rel="stylesheet" href="styles/qr.css?v=20261227-1">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261227-1">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-1" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-1">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-1">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-1">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -43,10 +43,6 @@
       <p>담임 선생님을 선택해주세요</p>
       <select id="grad-teacher-select" style="width:100%;margin-bottom:20px">
         <option value="">-- 선생님 선택 --</option>
-        <option value="박태원T">박태원T</option>
-        <option value="김하늘T">김하늘T</option>
-        <option value="박선희T">박선희T</option>
-        <option value="황인혁T">황인혁T</option>
       </select>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="window.newcomer.closeGraduateModal()">취소</button>
@@ -353,10 +349,6 @@
         <label for="edit-teacher">담임선생님</label>
         <select id="edit-teacher" style="width:100%">
           <option value="">선택</option>
-          <option value="박태원T">박태원T</option>
-          <option value="김하늘T">김하늘T</option>
-          <option value="박선희T">박선희T</option>
-          <option value="황인혁T">황인혁T</option>
         </select>
       </div>
       <div id="edit-error" style="color:#C62828;font-size:12px;margin-bottom:10px;display:none">
@@ -585,10 +577,6 @@
               <div class="class-filter-inline">
                 <select id="in-filter-teacher" onchange="window.records.onInputClassChange()">
                   <option value="">담임 전체</option>
-                  <option value="박태원T">박태원T</option>
-                  <option value="김하늘T">김하늘T</option>
-                  <option value="박선희T">박선희T</option>
-                  <option value="황인혁T">황인혁T</option>
                 </select>
                 <select id="in-filter-grade" onchange="window.records.onInputClassChange()">
                   <option value="">학년 전체</option>
@@ -649,10 +637,6 @@
               <label>담임선생님</label>
               <select id="rec-filter-teacher" onchange="window.records.applyFilter()">
                 <option value="">전체</option>
-                <option value="박태원T">박태원T</option>
-                <option value="김하늘T">김하늘T</option>
-                <option value="박선희T">박선희T</option>
-                <option value="황인혁T">황인혁T</option>
               </select>
             </div>
             <div class="filter-group">
@@ -745,10 +729,6 @@
               <label>담임선생님</label>
               <select id="sum-filter-teacher" onchange="window.summary.render()">
                 <option value="">전체</option>
-                <option value="박태원T">박태원T</option>
-                <option value="김하늘T">김하늘T</option>
-                <option value="박선희T">박선희T</option>
-                <option value="황인혁T">황인혁T</option>
               </select>
             </div>
             <div class="filter-group">
@@ -822,7 +802,9 @@
         <div id="account-list"></div>
         <h3>교사 · 교역자</h3>
         <p>교사는 본인 기록을 수정·삭제합니다. 교역자는 모든 활동 기록과 일반 공지를 관리합니다.</p>
-        <p>담당 반은 출석 입력의 기본 필터입니다. 교사는 전체 반을 조회하고 활동을 등록할 수 있습니다.</p>
+        <p>담임과 보조교사는 담당 반 출석을 처리하고, 전체 반의 일반 활동을 등록할 수 있습니다. 일반교사는 출석을 조회하고 일반 활동만 등록할 수 있습니다.</p>
+        <button type="button" id="add-class-option">새 반 추가</button>
+        <p>추가한 반은 학생이나 교사에게 배정해 저장하면 유지됩니다.</p>
         <div id="teacher-list"></div>
         <p role="alert" id="account-error"></p>
       </details>
@@ -856,10 +838,6 @@
             <label>담임선생님</label>
             <select id="in-teacher">
               <option value="">선택</option>
-              <option value="박태원T">박태원T</option>
-              <option value="김하늘T">김하늘T</option>
-              <option value="박선희T">박선희T</option>
-              <option value="황인혁T">황인혁T</option>
             </select>
           </div>
           <button class="btn btn-primary" onclick="window.students.add()"
@@ -874,10 +852,6 @@
             <label>담임선생님</label>
             <select id="stu-filter-teacher" onchange="window.students.applyFilter()">
               <option value="">전체</option>
-              <option value="박태원T">박태원T</option>
-              <option value="김하늘T">김하늘T</option>
-              <option value="박선희T">박선희T</option>
-              <option value="황인혁T">황인혁T</option>
             </select>
           </div>
           <div class="filter-group">
@@ -1027,17 +1001,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261227-1"></script>
-  <script type="module" src="scripts/utils.js?v=20261227-1"></script>
-  <script type="module" src="scripts/students.js?v=20261227-1"></script>
-  <script type="module" src="scripts/records.js?v=20261227-1"></script>
-  <script type="module" src="scripts/summary.js?v=20261227-1"></script>
-  <script type="module" src="scripts/ranking.js?v=20261227-1"></script>
-  <script type="module" src="scripts/profile.js?v=20261227-1"></script>
-  <script type="module" src="scripts/notice.js?v=20261227-1"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261227-1"></script>
-  <script type="module" src="scripts/attendance.js?v=20261227-1"></script>
-  <script type="module" src="scripts/auth.js?v=20261227-1"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-1"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-1"></script>
+  <script type="module" src="scripts/students.js?v=20261228-1"></script>
+  <script type="module" src="scripts/records.js?v=20261228-1"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-1"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-1"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-1"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-1"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-1"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-1"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-1"></script>
 
 </body>
 </html>

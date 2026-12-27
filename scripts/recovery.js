@@ -150,9 +150,9 @@ function showInvite(existing){
 export function initInvites(){
   const teacher=byId("invite-class");
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
-  teacher.options[0].text="담임 없음";
+  teacher.options[0].text="일반교사 (출석 조회만)";
   byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261227-1");
+    const {studentList}=await import("./students.js?v=20261228-1");
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){

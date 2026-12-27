@@ -1,12 +1,12 @@
-import { kstToday, attendanceRecords } from "./utils.js?v=20261227-1";
+import { kstToday, attendanceRecords } from "./utils.js?v=20261228-1";
 /**
  * attendance.js — 출석 현황 대시보드 v2
  */
 
-import { recordList } from "./records.js?v=20261227-1";
-import { studentList } from "./students.js?v=20261227-1";
+import { recordList } from "./records.js?v=20261228-1";
+import { studentList } from "./students.js?v=20261228-1";
 
-const TEACHERS      = ["박태원T", "김하늘T", "박선희T", "황인혁T"];
+const classes = () => [...new Set(studentList.map(s=>s.teacher).filter(t=>t && /^[가-힣a-zA-Z0-9 _-]{1,40}$/.test(t)))].sort((a,b)=>a.localeCompare(b,"ko"));
 const GRADES        = ["1학년", "2학년", "3학년"];
 const GRADE_COLOR   = { "1학년": "#16a34a", "2학년": "#ca8a04", "3학년": "#dc2626" };
 const TEACHER_COLOR = ["#7c3aed", "#2563eb", "#16a34a", "#ca8a04"];
@@ -98,7 +98,7 @@ function renderSummaryCards() {
 
   const all       = calcCard(studentList);
   const byGrade   = GRADES.map(g   => ({ ...calcCard(studentList.filter(s => s.grade   === g)), label: g }));
-  const byTeacher = TEACHERS.map((t,i) => ({ ...calcCard(studentList.filter(s => s.teacher === t)), label: t, i }));
+  const byTeacher = classes().map((t,i) => ({ ...calcCard(studentList.filter(s => s.teacher === t)), label: t, i:i % TEACHER_COLOR.length }));
 
   const modeLabel = isYearly
     ? `올해 전체 평균 (${getMonthsThisYear().length}개월)`
@@ -167,7 +167,7 @@ function openModal(type, value) {
   const ym       = selectedMonth || getNowMonth();
   const color    = type === "grade"
     ? GRADE_COLOR[value]
-    : TEACHER_COLOR[TEACHERS.indexOf(value)] || "var(--purple)";
+    : TEACHER_COLOR[classes().indexOf(value) % TEACHER_COLOR.length] || "var(--purple)";
   const studs = type === "all"
     ? studentList
     : type === "grade"

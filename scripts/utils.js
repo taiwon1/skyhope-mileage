@@ -71,3 +71,12 @@ export function listenerError(label) {
     document.getElementById('loading-overlay').style.display = 'none';
   };
 }
+
+export function addClassOption(value) {
+  if (!value || !/^[가-힣a-zA-Z0-9 _-]{1,40}$/.test(value)) return false;
+  const selectors = 'select[id$="-teacher"], #grad-teacher-select, #invite-class, select[aria-label="담당 반"]';
+  for (const select of document.querySelectorAll(selectors)) {
+    if (![...select.options].some(option => option.value === value)) select.add(new Option(value,value));
+  }
+  return true;
+}

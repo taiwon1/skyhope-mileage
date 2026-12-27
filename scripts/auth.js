@@ -4,17 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261227-1";
-import { attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261227-1";
-import { init } from "./app.js?v=20261227-1";
-import { renderStats } from "./student-stats.js?v=20261227-1";
-import { setupStation } from "./station.js?v=20261227-1";
-import { setupIllustrations } from "./illustration.js?v=20261227-1";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261227-1";
-import { initYears } from "./history.js?v=20261227-1";
-import { watchSettings } from "./settings.js?v=20261227-1";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261227-1";
-import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261227-1";
+import { db } from "./firebase.js?v=20261228-1";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-1";
+import { init } from "./app.js?v=20261228-1";
+import { renderStats } from "./student-stats.js?v=20261228-1";
+import { setupStation } from "./station.js?v=20261228-1";
+import { setupIllustrations } from "./illustration.js?v=20261228-1";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-1";
+import { initYears } from "./history.js?v=20261228-1";
+import { watchSettings } from "./settings.js?v=20261228-1";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-1";
+import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-1";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -166,6 +166,7 @@ onAuthStateChanged(auth, user => {
     window.authState = { isAdmin: role === "admin", isTeacher: role !== "admin", isManager:role==="manager", teacher: assigned,
       uid:user.uid, name:snapshot.data().name || (role === "admin" ? "최고관리자" : role==="manager" ? "교역자" : "교사") };
     if (assigned) {
+      addClassOption(assigned);
       for (const id of ["stu-filter-teacher", "rec-filter-teacher"]) {
         byId(id).value = assigned;
       }
@@ -340,12 +341,13 @@ function renderActivity(records) {
 }
 
 function classSelect(value = "") {
+  addClassOption(value);
   const select = byId("in-filter-teacher").cloneNode(true);
   select.removeAttribute("id");
   select.removeAttribute("onchange");
   select.disabled=false;
   select.setAttribute("aria-label", "담당 반");
-  select.options[0].text = "전체 반";
+  select.options[0].text = "담당 반 없음";
   select.value = value;
   return select;
 }
@@ -363,12 +365,18 @@ const invitedAccounts=new Map();
 function updateStaffInvites(){
   for(const slot of byId("teacher-list").querySelectorAll("[data-invite]")){
     const account=invitedAccounts.get(slot.dataset.invite);
+    const duty=slot.parentElement.querySelector('[aria-label="교사 구분"]');
+    if (duty && !duty.dataset.edited) duty.value=!duty.dataset.assigned?"general":account?.duty==="assistant"?"assistant":"lead";
     slot.replaceChildren();
     if(account?.invited) slot.append(inviteButton(slot.dataset.invite,account.login,account.name,slot.dataset.role));
     else if(account?.login)slot.textContent="아이디 "+account.login;
   }
 }
 function watchTeachers() {
+  byId("add-class-option").onclick=()=>{
+    const value=prompt("반 이름을 입력하세요. 예) 하늘반")?.trim();
+    if (value) byId("account-error").textContent=addClassOption(value) ? "" : "한글, 영문, 숫자, 공백, 밑줄, 하이픈으로 40자까지 입력하세요.";
+  };
   onSnapshot(collection(db, "staff"), snapshot => {
     const list = byId("teacher-list");
     list.replaceChildren();
@@ -379,15 +387,38 @@ function watchTeachers() {
       const row = element("div", label);
       const select = classSelect(teacher);
       const level=roleSelect(role);
-      row.append(level,select);
+      const duty=element("select","");
+      duty.setAttribute("aria-label","교사 구분");
+      duty.dataset.assigned=teacher;
+      duty.add(new Option("일반교사","general"));
+      duty.add(new Option("담임교사","lead"));
+      duty.add(new Option("보조교사","assistant"));
+      level.onchange=()=>{duty.hidden=level.value!=="teacher";};
+      select.onchange=()=>{
+        if (!select.value) duty.value="general";
+        else if (duty.value==="general") duty.value="lead";
+        duty.dataset.edited="true";
+      };
+      duty.onchange=()=>{
+        duty.dataset.edited="true";
+        if(duty.value==="general") select.value="";
+      };
+      level.onchange();
+      row.append(level,duty,select);
       for (const action of ["변경 저장"]) {
         const button = element("button", action);
         button.onclick = async () => {
           const target=level.value;
           const revoke = target==="student";
           const next = select.value;
-          if (target===role && next === teacher) return;
-          if (!confirm(label+"\n"+(revoke ? "교직원 권한을 회수하고 학생으로 전환할까요?" : roleNames[target]+" · "+(next||"전체 반")+"으로 변경할까요?"))) return;
+          const previousDuty=invitedAccounts.get(item.id)?.duty || "lead";
+          const nextDuty=target==="teacher" && duty.value==="assistant"?"assistant":"lead";
+          if(target==="teacher" && duty.value!=="general" && !next) {
+            byId("account-error").textContent="담임 또는 보조교사의 담당 반을 선택하세요.";
+            return;
+          }
+          if (target===role && next === teacher && previousDuty===nextDuty) return;
+          if (!confirm(label+"\n"+(revoke ? "교직원 권한을 회수하고 학생으로 전환할까요?" : (target==="teacher"?duty.selectedOptions[0].text:roleNames[target])+" · "+(next||"담당 반 없음")+"으로 변경할까요?"))) return;
           byId("account-error").textContent = "";
           button.disabled = true;
           try {
@@ -395,12 +426,18 @@ function watchTeachers() {
               const user = (await tx.get(item.ref)).data();
               if (user?.role !== role || (user.teacher || "") !== teacher || user.name !== name)
                 throw Error("교사 정보가 변경됐습니다. 다시 확인하세요.");
-              if (revoke) {
+              if (revoke || nextDuty!==previousDuty) {
                 const account=doc(db,"accounts",item.id);
                 const linked=(await tx.get(account)).data();
-                if (linked?.status==="staff") tx.update(account,{status:["approved","graduated"].includes(linked.previousStatus)?linked.previousStatus:"pending"});
-                tx.delete(item.ref);
-              } else tx.update(item.ref, { role:target,teacher:next });
+                if ((!linked && !revoke) || (linked?.duty||"lead")!==previousDuty) throw Error("계정 정보를 다시 확인하세요.");
+                if (nextDuty!==previousDuty) tx.update(account,{duty:nextDuty});
+                if (revoke) {
+                  if (linked?.status==="staff") tx.update(account,{status:["approved","graduated"].includes(linked.previousStatus)?linked.previousStatus:"pending"});
+                  tx.delete(item.ref);
+                  return;
+                }
+              }
+              tx.update(item.ref, { role:target,teacher:next });
             });
           } catch (error) { byId("account-error").textContent = error.message; }
           finally { button.disabled = false; }

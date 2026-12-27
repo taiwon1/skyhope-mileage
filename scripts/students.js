@@ -1,11 +1,11 @@
-import { kstToday } from "./utils.js?v=20261227-1";
+import { addClassOption, kstToday } from "./utils.js?v=20261228-1";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
  */
 
-import { db } from "./firebase.js?v=20261227-1";
-import { logChange } from "./history.js?v=20261227-1";
+import { db } from "./firebase.js?v=20261228-1";
+import { logChange } from "./history.js?v=20261228-1";
 import {
   collection,
   doc,
@@ -18,7 +18,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261227-1";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-1";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];
@@ -304,6 +304,7 @@ export function startListener() {
     studentList = snap.docs
       .map((d) => d.data())
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    new Set(studentList.map(s=>s.teacher)).forEach(addClassOption);
     window.dispatchEvent(new Event("students-updated"));
     render();
     updateNameSelect();
