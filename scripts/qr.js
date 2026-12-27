@@ -1,8 +1,8 @@
-import { db } from "./firebase.js?v=20261222-3";
-import { createRecord,logChange } from "./history.js?v=20261222-3";
-import { policy,points } from "./settings.js?v=20261222-3";
-import { getStudent,studentList } from "./students.js?v=20261222-3";
-import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261222-3";
+import { db } from "./firebase.js?v=20261227-1";
+import { createRecord,logChange } from "./history.js?v=20261227-1";
+import { policy,points } from "./settings.js?v=20261227-1";
+import { getStudent,studentList } from "./students.js?v=20261227-1";
+import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261227-1";
 import { collection, doc, onSnapshot, query, where, getDocsFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -12,9 +12,13 @@ const prefix = "skyhope:1:";
 const activity = "주일예배 출석";
 const staff = () => window.authState?.isAdmin || window.authState?.isTeacher;
 const dateValid = date => validDate(date) && new Date(date + "T12:00:00").getDay() === 0;
-const feedback = (text, error=false) => {
+let flashTimer;
+const feedback = (text, error=false, scan="") => {
   $("feedback").textContent = text;
   $("feedback").classList.toggle("error",error);
+  desk.dataset.scan=scan;
+  clearTimeout(flashTimer);
+  if (scan && scan!=="checking") flashTimer=setTimeout(()=>delete desk.dataset.scan,2100);
 };
 const message = error => error.code ? "저장 상태를 확인할 수 없어요. 인터넷 연결과 권한을 확인해주세요." : error.message;
 export function newToken() {
@@ -22,7 +26,7 @@ export function newToken() {
 }
 
 async function showPass(name, token, valid) {
-  const {default: generate} = await import("./qr-generator.js?v=20261222-3");
+  const {default: generate} = await import("./qr-generator.js?v=20261227-1");
   if (!valid()) return;
   const qr = generate(0,"M");
   qr.addData(prefix + token);
@@ -432,7 +436,7 @@ async function camera() {
   $("camera").textContent="카메라 중지";
   feedback("카메라 권한을 허용해주세요.");
   try {
-    await import("./qr-reader.js?v=20261222-3");
+    await import("./qr-reader.js?v=20261227-1");
     if (id!==cameraId) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
     if (id!==cameraId) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -449,11 +453,11 @@ async function camera() {
         if (code && (last!==code || Date.now()-seen>4000)) {
           last=code;
           seen=Date.now();
-          feedback("QR 확인 중…");
-          const {name,result}=await enqueue(code,$("date").value);
-          if (id===cameraId) feedback(name+" · "+result);
+          feedback("QR 확인 중…",false,"checking");
+          const {name,result,added}=await enqueue(code,$("date").value);
+          if (id===cameraId) feedback(name+" · "+result,false,added?"received":"duplicate");
         }
-      } catch(error) { if (id===cameraId) feedback(message(error),true); }
+      } catch(error) { if (id===cameraId) feedback(message(error),true,"error"); }
       if (id===cameraId) timer=setTimeout(scan,240);
     }
     scan();
@@ -471,17 +475,17 @@ async function upload() {
   const date=$("date").value;
   $("file").value="";
   $("upload").disabled=true;
-  feedback("이미지 확인 중…");
+  feedback("이미지 확인 중…",false,"checking");
   try {
-    await import("./qr-reader.js?v=20261222-3");
+    await import("./qr-reader.js?v=20261227-1");
     const image=new Image();
     image.src=url;
     await image.decode();
     const code=decode(image,image.naturalWidth,image.naturalHeight);
     if (!code) throw Error("QR을 찾을 수 없어요. 선명한 이미지를 선택하세요.");
-    const {name,result}=await enqueue(code,date);
-    feedback(name+" · "+result);
-  } catch(error) { feedback(message(error),true); }
+    const {name,result,added}=await enqueue(code,date);
+    feedback(name+" · "+result,false,added?"received":"duplicate");
+  } catch(error) { feedback(message(error),true,"error"); }
   finally { URL.revokeObjectURL(url); $("upload").disabled=busy; }
 }
 

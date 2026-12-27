@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261222-3" />
-  <link rel="stylesheet" href="styles/account.css?v=20261222-3">
-  <link rel="stylesheet" href="styles/qr.css?v=20261222-3">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261222-3">
+  <link rel="stylesheet" href="styles/main.css?v=20261227-1" />
+  <link rel="stylesheet" href="styles/account.css?v=20261227-1">
+  <link rel="stylesheet" href="styles/qr.css?v=20261227-1">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261227-1">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -239,7 +239,14 @@
     <div class="station-body">
       <div class="station-lens">
         <video id="station-video" muted playsinline disablepictureinpicture></video>
-        <div id="station-result" hidden><strong></strong><span></span></div>
+        <div id="station-result" role="status" hidden>
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="39"/>
+            <path class="scan-check" d="M22 41 35 54 59 28" pathLength="1"/>
+            <path class="scan-clock" d="M40 20 V41 L54 49"/>
+          </svg>
+          <strong></strong><span></span>
+        </div>
       </div>
       <div class="station-copy">
         <h1><span>출석 QR을<br>보여주세요</span><span hidden>QR을 내려도<br>괜찮아요</span></h1>
@@ -1020,17 +1027,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261222-3"></script>
-  <script type="module" src="scripts/utils.js?v=20261222-3"></script>
-  <script type="module" src="scripts/students.js?v=20261222-3"></script>
-  <script type="module" src="scripts/records.js?v=20261222-3"></script>
-  <script type="module" src="scripts/summary.js?v=20261222-3"></script>
-  <script type="module" src="scripts/ranking.js?v=20261222-3"></script>
-  <script type="module" src="scripts/profile.js?v=20261222-3"></script>
-  <script type="module" src="scripts/notice.js?v=20261222-3"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261222-3"></script>
-  <script type="module" src="scripts/attendance.js?v=20261222-3"></script>
-  <script type="module" src="scripts/auth.js?v=20261222-3"></script>
+  <script type="module" src="scripts/firebase.js?v=20261227-1"></script>
+  <script type="module" src="scripts/utils.js?v=20261227-1"></script>
+  <script type="module" src="scripts/students.js?v=20261227-1"></script>
+  <script type="module" src="scripts/records.js?v=20261227-1"></script>
+  <script type="module" src="scripts/summary.js?v=20261227-1"></script>
+  <script type="module" src="scripts/ranking.js?v=20261227-1"></script>
+  <script type="module" src="scripts/profile.js?v=20261227-1"></script>
+  <script type="module" src="scripts/notice.js?v=20261227-1"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261227-1"></script>
+  <script type="module" src="scripts/attendance.js?v=20261227-1"></script>
+  <script type="module" src="scripts/auth.js?v=20261227-1"></script>
 
 </body>
 </html>
