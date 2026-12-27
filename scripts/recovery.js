@@ -86,7 +86,19 @@ byId("copy-password").onclick=async()=>{
   }
 };
 
+export function configureNewPassword(form,numeric=true) {
+  for(const field of form.querySelectorAll('input[autocomplete="new-password"]')){
+    field.minLength=numeric?6:8;
+    field.maxLength=128;
+    field.inputMode=numeric?"numeric":"text";
+    field.placeholder=numeric?"숫자 6자리 이상":"8자 이상";
+    field.oninput=numeric?()=>{field.value=field.value.replace(/[^0-9]/g,"");}:null;
+    if(numeric)field.pattern="[0-9]{6,128}";
+    else field.removeAttribute("pattern");
+  }
+}
 export function redeemTemporary(email,temporary,login) {
+  configureNewPassword(redeem);
   redeem.querySelector("h2").textContent=login?"첫 비밀번호 설정":"새 비밀번호 설정";
   redeem.querySelector("p").textContent=login?"로그인 아이디는 "+login+"입니다. 아이디를 기억하고 본인만의 비밀번호를 정해주세요.":"임시 비밀번호를 새 비밀번호로 바꾼 후 로그인해주세요.";
   open(redeem,async (form,status)=>{
@@ -129,15 +141,11 @@ function showInvite(existing){
   };
   role.onchange();
   open(invite,async (_,status)=>{
-    const user=getAuth().currentUser;
-    const input=byId("invite-auth");
+    if (!window.authState?.isAdmin || !getAuth().currentUser) throw Error("로그인이 필요합니다.");
     const chosen=student.selectedOptions[0];
     const data=existing||{login:login.value,role:role.value,
       name:role.value==="student"?student.value:name.value.trim(),
       teacher:role.value==="student"?chosen.dataset.teacher:role.value==="teacher"?teacher.value:""};
-    const credential=EmailAuthProvider.credential(user.email,input.value);
-    input.value="";
-    await reauthenticateWithCredential(user,credential);
     const response=await call("issueInvitation",data);
     const link=new URL(location.hostname==="127.0.0.1" || location.hostname==="localhost"
       ? "https://taiwon1.github.io/skyhope-mileage/" : location.pathname,location.origin);
@@ -155,7 +163,7 @@ export function initInvites(){
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
   teacher.options[0].text="일반교사 (출석 조회만)";
   byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261228-2");
+    const {studentList}=await import("./students.js?v=20261228-3");
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){

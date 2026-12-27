@@ -68,8 +68,8 @@ exports.changeTemporaryPassword=onCall(options,async request=>{
   const {email,temporary,password}=request.data || {};
   if (typeof temporary!=="string" || !/^SH-[A-Za-z0-9_-]{24}$/.test(temporary) ||
       typeof email!=="string" || email.length>254) throw invalid();
-  if (typeof password!=="string" || password.length<8 || password.length>128 || password===temporary ||
-      /^SH-[A-Za-z0-9_-]{24}$/.test(password.trim())) throw new HttpsError("invalid-argument","새 비밀번호를 확인해주세요.");
+  if (typeof password!=="string" || !/^[0-9]{6,128}$/.test(password))
+    throw new HttpsError("invalid-argument","비밀번호는 숫자 6~128자리로 입력해주세요.");
   const hash=digest(temporary);
   const matches=await db.collection("passwordRecovery").where("hash","==",hash).limit(1).get();
   if (matches.empty) throw invalid();
@@ -121,7 +121,8 @@ for(const [collection,pending] of [["sundayReports",false],["sundayPending",true
 exports.issueInvitation=onCall(options,async request=>{
   const actor=request.auth?.uid, signed=request.auth?.token?.auth_time;
   const {login,name,role,teacher="",uid:existing}=request.data||{};
-  if (!actor || !Number.isInteger(signed) || Date.now()/1000-signed>300 ||
+  // Invitations use the active admin session. Password resets still require recent sign-in.
+  if (!actor || !Number.isInteger(signed) ||
       !["student","teacher","manager"].includes(role) ||
       typeof name!=="string" || !/^[^/<>]{1,40}$/.test(name) || name!==name.trim() ||
       typeof teacher!=="string" || teacher.length>40 ||

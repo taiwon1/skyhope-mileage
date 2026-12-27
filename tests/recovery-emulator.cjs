@@ -33,7 +33,7 @@ const read=async(token,doc)=>(await fetch('http://127.0.0.1:8187/v1/projects/dem
  await auth.updateUser(admin,{disabled:false});
  await assert.rejects(issue(admin,400),{code:'permission-denied'});
  const first=await issue(admin);
- const change=(temporary,password='Final-Password-842!')=>api.changeTemporaryPassword.run({data:{email,password,temporary}});
+ const change=(temporary,password='029671')=>api.changeTemporaryPassword.run({data:{email,password,temporary}});
  assert.equal(await login('Initial-Password-737!'),undefined);
  assert.equal(await login(first.temporary),undefined);
  assert.equal(await read(old,'accounts/'+uid),403);
@@ -43,11 +43,12 @@ const read=async(token,doc)=>(await fetch('http://127.0.0.1:8187/v1/projects/dem
  await ref.update({expires:Date.now()-1000});
  await assert.rejects(change(first.temporary),{code:'failed-precondition'});
  const second=await issue(admin);
- await assert.rejects(api.changeTemporaryPassword.run({data:{email:'other@example.org',temporary:second.temporary,password:'Final-Password-842!'}}),{code:'failed-precondition'});
+ await assert.rejects(api.changeTemporaryPassword.run({data:{email:'other@example.org',temporary:second.temporary,password:'029671'}}),{code:'failed-precondition'});
  await db.doc('students/'+name).update({accountUid:'replacement'});
  await assert.rejects(change(second.temporary),{code:'permission-denied'});
  await db.doc('students/'+name).update({accountUid:uid});
  await assert.rejects(change(first.temporary),{code:'failed-precondition'});
+ for(const invalid of ['12345','12345a','987654!','1'.repeat(129)])await assert.rejects(change(second.temporary,invalid),{code:'invalid-argument'});
  await assert.rejects(change(second.temporary,'short'),{code:'invalid-argument'});
  await assert.rejects(change(second.temporary,' '+second.temporary+' '),{code:'invalid-argument'});
  const attempts=await Promise.allSettled([change(second.temporary),change(second.temporary)]);
@@ -57,7 +58,7 @@ const read=async(token,doc)=>(await fetch('http://127.0.0.1:8187/v1/projects/dem
  assert.ok(done.issuedAt<=done.changedAt && !('hash' in done));
  await assert.rejects(change(second.temporary),{code:'failed-precondition'});
  await new Promise(r=>setTimeout(r,1150));
- const token=await login('Final-Password-842!');
+ const token=await login('029671');
  assert.ok(token);
  assert.equal(await read(token,'accounts/'+uid),200);
  assert.equal(await read(old,'accounts/'+uid),403);

@@ -1,5 +1,5 @@
-import { decode, enqueue } from "./qr.js?v=20261228-2";
-import { toLocalDate, validDate } from "./utils.js?v=20261228-2";
+import { decode, enqueue } from "./qr.js?v=20261228-3";
+import { toLocalDate, validDate } from "./utils.js?v=20261228-3";
 
 const key="skyhope-station-v1";
 const el=id=>document.getElementById("station-"+id);
@@ -42,7 +42,7 @@ async function startCamera(){
   el("retry").hidden=true;
   hint.textContent="카메라를 준비하고 있어요.";
   try {
-    await import("./qr-reader.js?v=20261228-2");
+    await import("./qr-reader.js?v=20261228-3");
     if (!valid()) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"user"}},audio:false});
     if (!valid()) { stream.getTracks().forEach(t=>t.stop()); return; }

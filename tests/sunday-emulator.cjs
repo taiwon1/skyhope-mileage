@@ -24,14 +24,24 @@ const read=async path=>(await db.doc(path).get()).data();
   const first=await invite(student);
   const uid=(await read("students/가람")).accountUid;
   await db.doc("passwordRecovery/"+uid).set({name:student.name,role:"approved",invite:true,phase:"ready",expires:0});
-  const second=await invite({...student,uid});
+  const later=Date.now;
+  let second;
+  try {
+    const session=user(admin);
+    Date.now=()=>later()+3600*1000;
+    const pending=api.issueInvitation.run({auth:session,data:{...student,uid}});
+    Date.now=later;
+    second=await pending;
+    session.token.auth_time-=3600;
+    await assert.rejects(api.issueTemporaryPassword.run({auth:session,data:{uid,name:student.name,role:"approved"}}),{code:"permission-denied"});
+  } finally { Date.now=later; }
   const email=student.login+"@students.skyhope.example";
-  const change=({temporary})=>api.changeTemporaryPassword.run({data:{temporary,email,password:"Test-Student-123!"}});
+  const change=({temporary})=>api.changeTemporaryPassword.run({data:{temporary,email,password:"037941"}});
   await assert.rejects(change(first),{code:"failed-precondition"});
   await change(second);
   await assert.rejects(change(second),{code:"failed-precondition"});
   await assert.rejects(invite({...student,uid}),{code:"failed-precondition"});
-  const r=await fetch("http://127.0.0.1:9197/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:"Test-Student-123!",returnSecureToken:true})});
+  const r=await fetch("http://127.0.0.1:9197/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:"037941",returnSecureToken:true})});
   const login=await r.json();
   assert.equal(login.localId,uid);
   assert.equal((await read("accounts/"+uid)).invited,false);

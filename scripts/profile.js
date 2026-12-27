@@ -3,10 +3,10 @@
  * 학생 프로필 모달 — 월별 추이 그래프 + 활동 이력
  */
 
-import { recordList } from "./records.js?v=20261228-2";
-import { studentList } from "./students.js?v=20261228-2";
-import {renderStats} from "./student-stats.js?v=20261228-2";
-import { escapeHTML, toLocalDate } from "./utils.js?v=20261228-2";
+import { recordList } from "./records.js?v=20261228-3";
+import { studentList } from "./students.js?v=20261228-3";
+import {renderStats} from "./student-stats.js?v=20261228-3";
+import { escapeHTML, toLocalDate } from "./utils.js?v=20261228-3";
 
 const ACTIVITY_COLOR = {
   "주일예배 출석": "#3457f5",
