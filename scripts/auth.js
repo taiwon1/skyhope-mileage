@@ -4,17 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-1";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-1";
-import { init } from "./app.js?v=20261228-1";
-import { renderStats } from "./student-stats.js?v=20261228-1";
-import { setupStation } from "./station.js?v=20261228-1";
-import { setupIllustrations } from "./illustration.js?v=20261228-1";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-1";
-import { initYears } from "./history.js?v=20261228-1";
-import { watchSettings } from "./settings.js?v=20261228-1";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-1";
-import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-1";
+import { db } from "./firebase.js?v=20261228-2";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-2";
+import { init } from "./app.js?v=20261228-2";
+import { renderStats } from "./student-stats.js?v=20261228-2";
+import { setupStation } from "./station.js?v=20261228-2";
+import { setupIllustrations } from "./illustration.js?v=20261228-2";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-2";
+import { initYears } from "./history.js?v=20261228-2";
+import { watchSettings } from "./settings.js?v=20261228-2";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-2";
+import { initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-2";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -362,11 +362,22 @@ function roleSelect(role) {
 }
 
 const invitedAccounts=new Map();
+function filterAccounts(){
+  const term=byId("account-search").value.trim().toLowerCase();
+  let count=0;
+  for(const row of byId("accounts").querySelectorAll("[data-account-name]")){
+    const login=invitedAccounts.get(row.dataset.uid)?.login || "";
+    row.hidden=!!term && ![row.dataset.accountName,login].some(v=>v.toLowerCase().includes(term));
+    if(!row.hidden)count++;
+  }
+  byId("account-matches").textContent=term?"검색 결과 "+count+"명":"";
+}
 function updateStaffInvites(){
   for(const slot of byId("teacher-list").querySelectorAll("[data-invite]")){
     const account=invitedAccounts.get(slot.dataset.invite);
     const duty=slot.parentElement.querySelector('[aria-label="교사 구분"]');
     if (duty && !duty.dataset.edited) duty.value=!duty.dataset.assigned?"general":account?.duty==="assistant"?"assistant":"lead";
+    slot.parentElement.querySelector(".staff-reset").hidden=!!account?.invited;
     slot.replaceChildren();
     if(account?.invited) slot.append(inviteButton(slot.dataset.invite,account.login,account.name,slot.dataset.role));
     else if(account?.login)slot.textContent="아이디 "+account.login;
@@ -385,6 +396,8 @@ function watchTeachers() {
       if (!["teacher","manager"].includes(role)) continue;
       const label = roleNames[role]+" · "+ (name || "이름 미등록") + " · " + item.id.slice(-6);
       const row = element("div", label);
+      row.dataset.uid=item.id;
+      row.dataset.accountName=name||"";
       const select = classSelect(teacher);
       const level=roleSelect(role);
       const duty=element("select","");
@@ -444,7 +457,9 @@ function watchTeachers() {
         };
         row.append(button);
       }
-      row.append(resetButton(item.id,name,role,label));
+      const reset=resetButton(item.id,name,role,label);
+      reset.classList.add("staff-reset");
+      row.append(reset);
       const slot=element("span","");
       slot.dataset.invite=item.id;
       slot.dataset.role=role;
@@ -452,11 +467,13 @@ function watchTeachers() {
       list.append(row);
     }
     updateStaffInvites();
+    filterAccounts();
     if (!list.childElementCount) list.append(element("p", "등록된 교사가 없습니다."));
   }, () => { byId("teacher-list").textContent = "교사 목록을 불러오지 못했어요."; });
 }
 
 function watchRequests() {
+  byId("account-search").oninput=filterAccounts;
   watchTeachers();
   onSnapshot(collection(db, "accounts"), snapshot => {
     invitedAccounts.clear();
@@ -469,12 +486,15 @@ function watchRequests() {
     byId("pending-count").textContent = pending + "건";
     byId("accounts").querySelector("summary").textContent = "계정 관리 · 승인 대기 " + pending + "명";
     const items = snapshot.docs.filter(item=>["approved","pending"].includes(item.data().status)).sort((a,b) => Number(b.data().status === "pending") - Number(a.data().status === "pending"));
+    filterAccounts();
     if (!items.length) list.append(element("p", "연결된 계정과 대기 중인 요청이 없습니다."));
     const linked = new Map(items.filter(item => item.data().status === "approved").map(item => [item.data().name, item]));
     for (const item of items) {
       const { name, status, kind } = item.data();
       const label = (status==="pending" ? "대기 · " : "학생 · ") + name + " · " + item.id.slice(-6);
       const row = element("div", label);
+      row.dataset.uid=item.id;
+      row.dataset.accountName=name||"";
       const select=classSelect(),level=roleSelect("student");
       select.hidden=true;
       row.append(level,select);
@@ -540,10 +560,11 @@ function watchRequests() {
         };
         row.append(button);
       }
-      row.append(resetButton(item.id,name,status,label));
+      if(!item.data().invited) row.append(resetButton(item.id,name,status,label));
       if(item.data().invited && status==="approved") row.append(inviteButton(item.id,item.data().login,name,"student"));
       else if(item.data().login)row.append(element("span","아이디 "+item.data().login));
       list.append(row);
     }
+    filterAccounts();
   }, () => { byId("account-error").textContent = "계정 목록을 열지 못했어요."; });
 }

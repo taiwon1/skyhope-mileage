@@ -117,7 +117,8 @@ function showInvite(existing){
   role.value=existing?.role||"student";
   login.value=existing?.login||"";
   login.readOnly=!!existing;
-  invite.querySelector("h2").textContent=existing?existing.name+" · 초대 재발급":"계정 초대";
+  invite.querySelector("h2").textContent=existing?existing.name+" · 링크 만들기":"계정 초대";
+  form.querySelector("[type=submit]").textContent=existing?"링크 만들기 (이전 링크 만료)":"계정 생성 및 링크 만들기";
   role.onchange=()=>{
     role.parentElement.hidden=!!existing;
     student.parentElement.hidden=!!existing || role.value!=="student";
@@ -144,7 +145,9 @@ function showInvite(existing){
     byId("invite-url").value=link.href;
     byId("invite-info").textContent=data.name+" · 아이디 "+response.login;
     form.hidden=true;result.hidden=false;status.textContent="";
-    byId("invite-copy").focus();
+    const share=byId("invite-share");
+    share.hidden=typeof navigator.share!=="function";
+    (share.hidden?byId("invite-copy"):share).focus();
   });
 }
 export function initInvites(){
@@ -152,7 +155,7 @@ export function initInvites(){
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
   teacher.options[0].text="일반교사 (출석 조회만)";
   byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261228-1");
+    const {studentList}=await import("./students.js?v=20261228-2");
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){
@@ -162,6 +165,16 @@ export function initInvites(){
     }
     showInvite();
   };
+  byId("invite-share").onclick=async()=>{
+    const url=byId("invite-url").value,status=invite.querySelector("[role=status]");
+    if(!window.authState?.isAdmin || !invite.open || !url)return;
+    status.textContent="";
+    try {
+      await navigator.share({title:"하늘소망 고등부 마일리지",text:"고등부 마일리지 첫 로그인 안내입니다. 24시간 안에 아래 링크에서 비밀번호를 설정해 주세요. 본인만 사용할 수 있는 링크입니다.",url});
+    } catch(error) {
+      if(error.name!=="AbortError") status.textContent="공유 메뉴를 열지 못했어요. 링크를 복사해서 전달해주세요.";
+    }
+  };
   byId("invite-copy").onclick=async()=>{
     const field=byId("invite-url"),status=invite.querySelector("[role=status]");
     try{await navigator.clipboard.writeText(field.value);status.textContent="복사했어요. 개인 메시지로만 전달해주세요."}
@@ -170,8 +183,9 @@ export function initInvites(){
 }
 export function inviteButton(uid,login,name,role){
   const button=document.createElement("button");
-  button.textContent=login+" · 초대 재발급";
+  button.textContent=login+" · 링크 만들기";
   button.type="button";
+  button.className="make-invite";
   button.onclick=()=>showInvite({uid,login,name,role});
   return button;
 }

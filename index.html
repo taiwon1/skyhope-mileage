@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-1" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-1">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-1">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-1">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-2" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-2">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-2">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-2">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -86,11 +86,12 @@
       <label>담당 반<select id="invite-class"></select></label>
       <label>로그인 아이디<input id="invite-login" pattern="[a-z0-9]{4,24}" required autocomplete="off" autocapitalize="none" placeholder="영문 소문자·숫자 4~24자"></label>
       <label>최고관리자 비밀번호<input id="invite-auth" type="password" required autocomplete="off"></label>
-      <button type="submit" class="btn btn-primary">초대 링크 발급</button>
+      <button type="submit" class="btn btn-primary">링크 만들기</button>
     </form>
     <div hidden>
       <p id="invite-info"></p><input id="invite-url" readonly aria-label="일회용 초대 링크">
-      <button class="btn btn-primary" id="invite-copy">초대 링크 복사</button>
+      <button class="btn btn-primary" id="invite-share" type="button">공유하기</button>
+      <button class="btn" id="invite-copy" type="button">초대 링크 복사</button>
       <p>24시간 이내 한 번만 사용할 수 있어요. 본인에게만 개별 전달해주세요.</p>
     </div>
     <p role="status"></p><button class="btn recovery-close">닫기</button>
@@ -799,6 +800,8 @@
       <details class="card admin-only" id="accounts">
         <summary>학생 계정 관리</summary>
         <button id="invite-open" class="btn btn-primary">계정 초대</button>
+        <input id="account-search" type="search" aria-label="계정 검색" placeholder="학생·교직원 이름 또는 아이디 검색" autocomplete="off">
+        <p id="account-matches" role="status"></p>
         <div id="account-list"></div>
         <h3>교사 · 교역자</h3>
         <p>교사는 본인 기록을 수정·삭제합니다. 교역자는 모든 활동 기록과 일반 공지를 관리합니다.</p>
@@ -1001,17 +1004,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-1"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-1"></script>
-  <script type="module" src="scripts/students.js?v=20261228-1"></script>
-  <script type="module" src="scripts/records.js?v=20261228-1"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-1"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-1"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-1"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-1"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-1"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-1"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-1"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-2"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-2"></script>
+  <script type="module" src="scripts/students.js?v=20261228-2"></script>
+  <script type="module" src="scripts/records.js?v=20261228-2"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-2"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-2"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-2"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-2"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-2"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-2"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-2"></script>
 
 </body>
 </html>

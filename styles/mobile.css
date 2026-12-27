@@ -389,3 +389,8 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 .record-actions:not(:empty){display:flex;gap:10px;padding:0 16px 18px}
 .record-actions .btn{flex:1}
 #record-detail .record-delete{background:#fff1f3;color:#ba2d40}
+
+#accounts [data-account-name][hidden],#accounts .staff-reset[hidden],#invite-share[hidden]{display:none!important}
+#account-search{width:100%;min-height:44px;font-size:16px;padding:10px 12px;border:1px solid #d6def0;border-radius:12px}
+#accounts [data-invite],#accounts .make-invite{grid-column:1/-1;width:100%}
+#accounts :is(#teacher-list,#account-list) button.make-invite:last-child{background:#304ffe;color:white;min-height:44px}
