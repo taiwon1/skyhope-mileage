@@ -62,7 +62,11 @@ body[data-view="login"] {
 #help-login summary { cursor: pointer; padding: 8px 0; }
 #password-dialog { margin: auto; padding: 22px; width: min(92vw,390px); border: none; border-radius: 18px; }
 #password-dialog::backdrop { background: #15172e77; }
-#password-form label { display: block; margin: 14px 0; }
+#password-form label { display: block; margin: 14px 0; font-size:14px; }
+#password-form input { font-size:16px; }
+.password-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+#password-form .password-actions button { margin:0; min-height:46px; font-family:inherit; font-size:15px; font-weight:600; }
+#password-close { background:#eef1f6; color:#42526b; }
 #password-form input, #request-role { display: block; width: 100%; min-height: 44px; margin-top: 5px; }
 #password-form button, .change-password { padding: 12px 16px; border-radius: 10px; border: none; margin-top: 16px; cursor: pointer; }
 #password-form .primary { color: white; background: var(--purple); }

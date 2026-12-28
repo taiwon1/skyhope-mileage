@@ -10,6 +10,8 @@
 .qr-window label { display: grid; gap: 5px; margin: 12px 0; font-size: 14px; }
 .qr-window select, .qr-window input { min-height: 44px; width: 100%; min-width: 0; }
 #qr-pass { max-width: 400px; text-align: center; }
+.pass-actions { display:grid; grid-template-columns:2fr 1fr; gap:10px; }
+.pass-actions .btn { display:flex; align-items:center; justify-content:center; }
 #qr-image { display:block; width:min(100%,310px); height:auto; margin:auto; image-rendering: pixelated; }
 #qr-video { width: 100%; max-height: 32dvh; background: #101327; border-radius: 14px; margin-top: 12px; }
 .qr-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
@@ -30,7 +32,7 @@
 #year-log strong { color:var(--text-sub); font-size:12px; }
 #settings-open { margin-top:16px; }
 #settings-points { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
-#settings-points label { display:flex; flex-direction:column; justify-content:space-between; margin:0; word-break:keep-all; }
+#settings-panel #settings-points label { display:flex; flex-direction:column; justify-content:space-between; margin:0; word-break:keep-all; }
 #settings-panel input { font-size:16px; padding:8px; }
 #settings-panel .setting-toggle { display:flex; align-items:center; min-height:44px; gap:10px; }
 #settings-panel input[type=checkbox] { width:21px; min-height:21px; height:21px; accent-color:var(--purple); }

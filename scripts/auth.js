@@ -4,18 +4,18 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-6";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-6";
-import { init } from "./app.js?v=20261228-6";
-import { renderStats } from "./student-stats.js?v=20261228-6";
-import { setupStation } from "./station.js?v=20261228-6";
-import { setupIllustrations } from "./illustration.js?v=20261228-6";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-6";
-import { initYears } from "./history.js?v=20261228-6";
-import { watchSettings } from "./settings.js?v=20261228-6";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-6";
-import { studentList } from "./students.js?v=20261228-6";
-import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-6";
+import { db } from "./firebase.js?v=20261228-7";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-7";
+import { init } from "./app.js?v=20261228-7";
+import { renderStats } from "./student-stats.js?v=20261228-7";
+import { setupStation } from "./station.js?v=20261228-7";
+import { setupIllustrations } from "./illustration.js?v=20261228-7";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-7";
+import { initYears } from "./history.js?v=20261228-7";
+import { watchSettings } from "./settings.js?v=20261228-7";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-7";
+import { studentList } from "./students.js?v=20261228-7";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-7";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();

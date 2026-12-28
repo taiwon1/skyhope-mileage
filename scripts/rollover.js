@@ -1,7 +1,7 @@
-import {db} from "./firebase.js?v=20261228-6";
+import {db} from "./firebase.js?v=20261228-7";
 import {doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import {studentList} from "./students.js?v=20261228-6";
-import {toLocalDate,csvCell} from "./utils.js?v=20261228-6";
+import {studentList} from "./students.js?v=20261228-7";
+import {toLocalDate,csvCell} from "./utils.js?v=20261228-7";
 
 const el=id=>document.getElementById("year-"+id);
 const groups=[["1학년","2학년"],["2학년","3학년"],["3학년","졸업"],["","확인 필요"]];

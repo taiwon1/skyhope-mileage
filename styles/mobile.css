@@ -310,7 +310,9 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
   #tab-notice .notice-card-header .btn{grid-area:1/2/3/3;min-width:44px}
   #tab-summary .stat-label{font-size:clamp(11px,3.1vw,13px);opacity:1;letter-spacing:-.03em}
   #summary-table thead th{font-size:12px;white-space:nowrap}
-  #tab-ranking .month-bar{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px}
+  #tab-ranking .month-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+  #tab-ranking .month-bar button{min-height:44px;font-size:14px}
+  #tab-ranking .month-bar label{margin:0;padding-left:8px;font-size:14px}
   #tab-ranking #rank-month{width:100%;min-width:0;min-height:44px;padding-inline:8px}
   #att-summary .att-cards-row:has(>.att-card:nth-child(3):last-child){
     grid-template-columns:repeat(3,minmax(0,1fr));gap:6px
@@ -330,8 +332,7 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
   #tab-record .student-chip-grid label{gap:3px}
   #tab-record .student-chip-grid span{font-size:12px;letter-spacing:-.045em}
   #tab-record .class-filter-inline{flex-basis:100%}
-  #tab-ranking .month-bar{grid-template-columns:1fr 1fr}
-  #tab-ranking #rank-month,#input-newface .form-group,#tab-newcomer .form-row:has(#nc-guide) .form-group{grid-column:1/-1}
+  #input-newface .form-group,#tab-newcomer .form-row:has(#nc-guide) .form-group{grid-column:1/-1}
   #att-summary .att-cards-row:has(>.att-card:nth-child(3):last-child) .att-card{padding-inline:5px}
   #class-roll .roll-head{gap:8px}
 }

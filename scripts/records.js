@@ -4,7 +4,7 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { db } from "./firebase.js?v=20261228-6";
+import { db } from "./firebase.js?v=20261228-7";
 import {
   collection,
   doc,
@@ -16,11 +16,11 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-6";
-import { studentList } from "./students.js?v=20261228-6";
-import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-6";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-7";
+import { studentList } from "./students.js?v=20261228-7";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-7";
 
-import {points as POINTS} from "./settings.js?v=20261228-6";
+import {points as POINTS} from "./settings.js?v=20261228-7";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
