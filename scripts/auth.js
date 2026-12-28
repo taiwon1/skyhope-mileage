@@ -4,18 +4,18 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-7";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-7";
-import { init } from "./app.js?v=20261228-7";
-import { renderStats } from "./student-stats.js?v=20261228-7";
-import { setupStation } from "./station.js?v=20261228-7";
-import { setupIllustrations } from "./illustration.js?v=20261228-7";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-7";
-import { initYears } from "./history.js?v=20261228-7";
-import { watchSettings } from "./settings.js?v=20261228-7";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-7";
-import { studentList } from "./students.js?v=20261228-7";
-import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-7";
+import { db } from "./firebase.js?v=20261228-8";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-8";
+import { init } from "./app.js?v=20261228-8";
+import { renderStats } from "./student-stats.js?v=20261228-8";
+import { setupStation } from "./station.js?v=20261228-8";
+import { setupIllustrations } from "./illustration.js?v=20261228-8";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-8";
+import { initYears } from "./history.js?v=20261228-8";
+import { watchSettings } from "./settings.js?v=20261228-8";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-8";
+import { studentList } from "./students.js?v=20261228-8";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-8";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -103,7 +103,10 @@ form.onsubmit = async event => {
   const submit = byId("login-submit");
   if (submit.disabled) return;
   submit.disabled = true;
-  error.textContent = "처리 중…";
+  submit.textContent="로그인 중…";
+  submit.setAttribute("aria-busy","true");
+  const waiting=setTimeout(()=>submit.textContent="연결을 기다리고 있어요…",4000);
+  error.textContent = "";
   try {
     await setPersistence(auth, byId("remember-login").checked ? browserLocalPersistence : browserSessionPersistence);
     const authenticate = signInWithEmailAndPassword;
@@ -118,7 +121,10 @@ form.onsubmit = async event => {
       "auth/operation-not-allowed": "관리자가 로그인 설정을 확인해야 합니다."
     })[cause.code] || "아이디와 비밀번호를 확인해주세요.";
   } finally {
+    clearTimeout(waiting);
     submit.disabled = false;
+    submit.textContent="로그인";
+    submit.removeAttribute("aria-busy");
   }
 };
 
@@ -127,6 +133,7 @@ for (const button of document.querySelectorAll(".logout")) {
 }
 
 function failClosed() {
+  byId("slow-reload").hidden=true;
   document.body.dataset.view = "error";
   const overlay = byId("loading-overlay");
   overlay.style.display = "flex";
@@ -148,6 +155,12 @@ onAuthStateChanged(auth, user => {
   }
   if (!user) { show("login"); openInvitation(); return; }
   currentUid = user.uid;
+  const overlay=byId("loading-overlay");
+  window.watchLoginDelay();
+  overlay.style.display="flex";
+  overlay.querySelector("p").textContent="계정과 권한을 확인하고 있어요.";
+  // Start both reads now. Only apply policy after the server has confirmed the role.
+  const applySettings=watchSettings(failClosed);
   onSnapshot(doc(db, "staff", user.uid), {includeMetadataChanges:true}, snapshot => {
     if (snapshot.metadata?.hasPendingWrites || snapshot.metadata?.fromCache) return;
     const role = snapshot.data()?.role || "student";
@@ -163,7 +176,7 @@ onAuthStateChanged(auth, user => {
     }
     staffRole = role;
     if (!["teacher","manager","admin"].includes(role)) {
-      watchSettings(()=>watchAccount(user.uid),failClosed);
+      applySettings(()=>watchAccount(user.uid));
       return;
     }
     window.authState = { isAdmin: role === "admin", isTeacher: role !== "admin", isManager:role==="manager", teacher: assigned,
@@ -175,7 +188,7 @@ onAuthStateChanged(auth, user => {
       }
       window.students.applyFilter();
     }
-    watchSettings(()=>{
+    applySettings(()=>{
       document.body.className = role === "manager" ? "teacher-mode manager-mode" : role + "-mode";
       byId("staff-level").textContent = ({admin:"최고관리자",manager:"교역자",teacher:"교사"})[role];
       byId("staff-name").textContent=snapshot.data()?.name || user.displayName || (role==="admin"?"관리자님":role==="manager"?"교역자님":"선생님");
@@ -258,8 +271,12 @@ function watchAccount(uid) {
       }
     },()=>{notices.textContent="공지사항을 불러오지 못했습니다.";});
     byId("my-name").textContent = name;
+    byId("my-total").classList.add("skeleton");
+    byId("my-total").textContent="조회 중";
     stopRecords = onSnapshot(query(collection(db, "records"), where("name", "==", name)), records => {
-      if (linkedName === name) renderActivity(records.docs.map(item => item.data()));
+      if (linkedName !== name) return;
+      byId("my-total").classList.remove("skeleton");
+      renderActivity(records.docs.map(item => item.data()));
     }, () => { if (linkedName === name) failClosed(); });
   }, failClosed);
 }

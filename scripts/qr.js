@@ -1,8 +1,8 @@
-import { db } from "./firebase.js?v=20261228-7";
-import { createRecord,logChange } from "./history.js?v=20261228-7";
-import { policy,points } from "./settings.js?v=20261228-7";
-import { getStudent,studentList } from "./students.js?v=20261228-7";
-import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261228-7";
+import { db } from "./firebase.js?v=20261228-8";
+import { createRecord,logChange } from "./history.js?v=20261228-8";
+import { policy,points } from "./settings.js?v=20261228-8";
+import { getStudent,studentList } from "./students.js?v=20261228-8";
+import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261228-8";
 import { collection, doc, onSnapshot, query, where, getDocsFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -26,7 +26,7 @@ export function newToken() {
 }
 
 async function showPass(name, token, valid) {
-  const {default: generate} = await import("./qr-generator.js?v=20261228-7");
+  const {default: generate} = await import("./qr-generator.js?v=20261228-8");
   if (!valid()) return;
   const qr = generate(0,"M");
   qr.addData(prefix + token);
@@ -61,8 +61,11 @@ export function setPass(name, token) {
       $("help").textContent = "관리자에게 학생 QR 발급을 요청해주세요.";
       return;
     }
+    $("mine").disabled=true;
+    $("mine").setAttribute("aria-busy","true");
     try { await showPass(name,token,()=>personalToken===token); }
     catch { $("help").textContent = "QR을 불러오지 못했어요. 다시 시도해주세요."; }
+    finally { $("mine").disabled=false;$("mine").removeAttribute("aria-busy"); }
   };
 }
 
@@ -131,10 +134,32 @@ function validate(student,row) {
   if (!student?.qrVersion || student.qrVersion !== row.qrVersion) throw Error("유효하지 않은 QR입니다. 최신 QR을 확인하세요.");
   if (student.mileageStartDate && row.date < student.mileageStartDate) throw Error("등반일 이전에는 출석을 적립할 수 없습니다.");
 }
+let sound;
+function prepareScan(){
+  import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js").catch(()=>{});
+  if(!document.getElementById("scan-sound").checked)return;
+  try{
+    sound??=new (window.AudioContext||window.webkitAudioContext)();
+    sound.resume().catch(()=>{});
+  }catch{}
+}
+function signalScan(){
+  if(!document.getElementById("scan-sound").checked || sound?.state!=="running")return;
+  try{
+    const tone=sound.createOscillator(), volume=sound.createGain(), now=sound.currentTime;
+    tone.frequency.value=760;
+    volume.gain.setValueAtTime(.045,now);
+    volume.gain.exponentialRampToValueAtTime(.0001,now+.08);
+    tone.connect(volume).connect(sound.destination);
+    tone.start(now);
+    tone.stop(now+.08);
+  }catch{}
+}
 export async function enqueue(code,date,at=new Date(),active=()=>desk.open && date===$("date").value) {
   if (!staff() || !active() || !dateValid(date)) throw Error("출석할 주일을 확인하세요.");
   if (!/^skyhope:1:[a-f0-9]{32}$/.test(code)) throw Error("SkyHope 출석 QR을 보여주세요.");
   const token = code.slice(prefix.length);
+  signalScan();
   const {getFunctions,httpsCallable}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
   if (!active() || !staff()) throw Error("출석 화면이 변경되었습니다.");
   let response;
@@ -149,31 +174,65 @@ export async function enqueue(code,date,at=new Date(),active=()=>desk.open && da
 }
 
 async function decide(row,remove,already,choice,expectedRevision=policy.revision) {
-  const manual=!row.scanId && typeof choice==="boolean";
-  return runTransaction(db, async tx=>{
-    const ref = queueRef(row);
-    const current = (await tx.get(ref)).data();
+  const [outcome]=await decideGroup([{row,choice}],remove,already,expectedRevision);
+  if(outcome.error)throw outcome.error;
+  return outcome.added;
+}
+
+// Read every document before staging any writes. Keep groups small for mobile
+// connections and leave room for the per-transaction security rule checks.
+function decideGroup(entries,remove,already,expectedRevision) {
+  return runTransaction(db,async tx=>{
+    const checks=await Promise.all(entries.map(async ({row,choice})=>{
+      const ref=queueRef(row),target=recordRef(row);
+      const [queue,pupil,record]=await Promise.all([
+        tx.get(ref),tx.get(doc(db,"students",row.name)),remove?null:tx.get(target)
+      ]);
+      return {row,choice,ref,target,current:queue.data(),student:pupil.data(),record};
+    }));
+    const seen=new Set();
+    return checks.map(check=>{
+      if(seen.has(check.ref.id))return {added:0};
+      seen.add(check.ref.id);
+      try { validateDecision(check,remove,expectedRevision); }
+      catch(error){return {error};}
+      const {row,choice,ref,target,current,record}=check;
+      if (row.scanId && current?.scanId!==row.scanId) return {added:0};
+      const added=!remove && !record.exists() && !already.has(row.name);
+      if(added){
+        const early=choice ?? isEarly(current);
+        createRecord(tx,target,{name:row.name,date:row.date,activity,earlybird:early,
+          pts:points[early?"얼리버드":activity],etcName:"",createdAt:Date.now(),
+          ...(row.scanId?{scanTime:scanTime(current)}:{})});
+      }
+      if(row.scanId)tx.delete(ref);
+      return {added:Number(added)};
+    });
+  });
+}
+function validateDecision({row,choice,current,student},remove,expectedRevision){
+    const manual=!row.scanId && typeof choice==="boolean";
     if (manual && current) throw Error("QR이 접수됐어요. 창을 닫고 노란 이름을 눌러 승인해주세요.");
-    if (!manual && (!current || current.scanId !== row.scanId)) return 0;
+    if (!manual && !row.scanId) throw Error("출석 요청을 다시 확인해 주세요.");
+    if (!manual && current?.scanId !== row.scanId) return;
     if (!staff()) throw Error("교사 권한을 확인하세요.");
-    const student = (await tx.get(doc(db,"students",row.name))).data();
     if ((!manual && (current.name!==row.name || current.date!==row.date)) || !canApprove(student))
       throw Error("담당 반 학생만 처리할 수 있습니다.");
-    if (remove) { tx.delete(ref); return 0; }
+    if (remove) return;
     if (!dateValid(row.date)) throw Error("출석 날짜를 확인하세요.");
     if (manual) {
       if (!student || student.mileageStartDate>row.date) throw Error("학생 등록 정보와 등반일을 확인해주세요.");
     } else validate(student,row);
-    const target = recordRef(row);
-    const duplicate = (await tx.get(target)).exists() || already.has(row.name);
     if (policy.revision!==expectedRevision) throw Error("배점이 바뀌었어요. 다시 선택해주세요.");
-    const early=choice ?? isEarly(current);
-    if (!duplicate) createRecord(tx,target,{name:row.name,date:row.date,activity,earlybird:early,
-      pts:points[early?"얼리버드":activity],etcName:"",createdAt:Date.now(),
-      ...(manual ? {} : {scanTime:scanTime(current)})});
-    if (!manual) tx.delete(ref);
-    return duplicate ? 0 : 1;
-  });
+}
+async function processGroups(items,remove,already,revision,report){
+  for(let start=0;start<items.length;start+=3){
+    const chunk=items.slice(start,start+3);
+    const entries=chunk.map(i=>({row:i.row,choice:i.select?i.select.value==="early":undefined}));
+    const outcomes=await decideGroup(entries,remove,already,revision)
+      .catch(error=>chunk.map(()=>({error})));
+    outcomes.forEach((outcome,j)=>report(chunk[j],outcome,start+j+1));
+  }
 }
 
 async function correctAttendance(old,earlybird,revision) {
@@ -285,21 +344,27 @@ export function openBatch(rows) {
     for (const i of items) i.select.disabled=true;
     let saved=0, skipped=0, failed=0;
     status.textContent="출석 기록 확인 중…";
+    const progress=document.getElementById("batch-progress");
+    progress.hidden=false;
+    progress.max=selected.length;
+    progress.value=0;
+    save.setAttribute("aria-busy","true");
     try {
       const already=await existing(date);
-      for (const [index,i] of selected.entries()) {
-        status.textContent="승인 중 "+(index+1)+" / "+selected.length;
-        try {
-          const added=await decide(i.row,false,already,i.select.value==="early",revision);
+      status.textContent="처리 중 0 / "+selected.length;
+      await processGroups(selected,false,already,revision,(i,{added,error},count)=>{
+        progress.value=count;
+        status.textContent="처리 중 "+count+" / "+selected.length;
+        if (!error) {
           i.done=true;
           i.result.textContent=added?"승인 완료":"이미 처리되었거나 요청이 변경됐어요.";
           i.result.className="processed";
           if (added) saved++; else skipped++;
-        } catch(error) {
+        } else {
           failed++;
           i.result.textContent=message(error);
         }
-      }
+      });
       close.textContent="닫기";
       summary();
       status.textContent=saved+"명 승인 완료"+(skipped?" · "+skipped+"명 건너뜀":"")+
@@ -314,6 +379,8 @@ export function openBatch(rows) {
       summary();
       status.textContent=message(error);
     } finally {
+      progress.hidden=true;
+      save.removeAttribute("aria-busy");
       busy=close.disabled=false;
       for (const i of items) i.select.disabled=i.done;
       render();
@@ -341,13 +408,12 @@ async function approve(rows,remove=false) {
   const errors=[];
   try {
     const already = remove ? null : await existing(rows[0].date);
-    for (const [index,{row}] of selected.entries()) {
-      feedback("처리 중 "+(index+1)+"/"+selected.length+" · "+row.name);
-      try {
-        if (await decide(row,remove,already)) saved++;
-        else skipped++;
-      } catch(error) { errors.push(row.name+" · "+message(error)); }
-    }
+    await processGroups(selected,remove,already,policy.revision,({row},{added,error},count)=>{
+      feedback("처리 중 "+count+"/"+selected.length+" · "+row.name);
+      if(error)errors.push(row.name+" · "+message(error));
+      else if(added)saved++;
+      else skipped++;
+    });
     const status = remove ? (errors.length ? "제외 실패" : "대기에서 제외했습니다.") :
       saved+"명 적립 완료"+(skipped ? " · 이미 처리된 "+skipped+"명 제외" : "");
     feedback([status,...errors].join(" / "),errors.length>0);
@@ -373,7 +439,7 @@ function render() {
   const known=new Set(rows.map(r=>r.name));
   for (const row of window.records.recordList) if (row.date===date && row.activity===activity) known.add(row.name);
   const absent=studentList.filter(s=>canApprove(s) && !known.has(s.name) && (!s.mileageStartDate || s.mileageStartDate<=date));
-  $("missing").hidden=!dateValid(date);
+  $("missing").hidden=!dateValid(date)||!window.records.hasRecords(date);
   $("missing").querySelector("summary").textContent="출석 미등록 "+absent.length+"명 · 승인 대기 제외";
   $("missing").querySelector("div").replaceChildren(...absent.map(s=>node("p",[s.name,s.grade,s.teacher].filter(Boolean).join(" · "))));
   const others=[...new Set(scoped.map(row=>row.date).filter(d=>d!==date))].sort().reverse();
@@ -432,11 +498,12 @@ async function camera() {
   if (!dateValid($("date").value)) return feedback("지난 주일 또는 오늘 주일을 선택하세요.",true);
   if (!navigator.mediaDevices?.getUserMedia) return feedback("카메라는 HTTPS 또는 이 컴퓨터의 로컬 주소에서 사용할 수 있어요. QR 이미지도 선택할 수 있습니다.",true);
   const id=++cameraId;
+  prepareScan();
   scanning=true;
   $("camera").textContent="카메라 중지";
   feedback("카메라 권한을 허용해주세요.");
   try {
-    await import("./qr-reader.js?v=20261228-7");
+    await import("./qr-reader.js?v=20261228-8");
     if (id!==cameraId) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
     if (id!==cameraId) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -445,14 +512,15 @@ async function camera() {
     await video.play();
     if (id!==cameraId) return;
     feedback("학생의 QR을 카메라에 보여주세요.");
-    let last="", seen=0;
+    let last="", blank=0;
     async function scan() {
       if (id!==cameraId) return;
       try {
         const code=decode(video,video.videoWidth,video.videoHeight);
-        if (code && (last!==code || Date.now()-seen>4000)) {
+        if (!code && ++blank>=3)last="";
+        if (code)blank=0;
+        if (code && last!==code) {
           last=code;
-          seen=Date.now();
           feedback("QR 확인 중…",false,"checking");
           const {name,result,added}=await enqueue(code,$("date").value);
           if (id===cameraId) feedback(name+" · "+result,false,added?"received":"duplicate");
@@ -477,7 +545,7 @@ async function upload() {
   $("upload").disabled=true;
   feedback("이미지 확인 중…",false,"checking");
   try {
-    await import("./qr-reader.js?v=20261228-7");
+    await import("./qr-reader.js?v=20261228-8");
     const image=new Image();
     image.src=url;
     await image.decode();
@@ -490,12 +558,14 @@ async function upload() {
 }
 
 export function initDesk() {
+  document.getElementById("scan-sound").onchange=prepareScan;
   document.getElementById("station-start").onclick=()=>{
     if (busy || $("upload").disabled || !staff()) return;
     const date=$("date").value;
     if (!dateValid(date)) return feedback("출석할 주일을 확인하세요.",true);
     if (!confirm(date+" 주일 출석을 시작할까요? 종료하려면 현재 계정의 비밀번호가 필요합니다.")) return;
     stopCamera();
+    prepareScan();
     window.dispatchEvent(new CustomEvent("station-start",{detail:date}));
   };
   window.addEventListener("policy-changed",render);
@@ -520,6 +590,8 @@ export function initDesk() {
     }
   };
   $("date").onchange=()=>{
+    if(dateValid($("date").value) && $("date").value<document.getElementById("roll-date").max)
+      window.records.ensureHistory();
     stopCamera();
     render();
     if (dateValid($("date").value)) feedback($("date").value+" 출석 · 승인 후 점수가 적립됩니다.");

@@ -6,18 +6,39 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-7" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-7">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-7">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-7">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-8" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-8">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-8">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-8">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
+  <div id="history-loading" role="status" hidden>이전 기록을 불러오고 있어요.</div>
 
-  <div id="loading-overlay">
+  <div id="connectivity" role="status" hidden>인터넷 연결이 끊겼어요. 연결 후 저장 상태를 확인해 주세요.</div>
+  <div id="loading-overlay" role="status">
     <div class="spinner"></div>
     <p>계정 확인 중…</p>
+    <button type="button" class="btn" id="slow-reload" hidden>연결이 느려요. 다시 불러오기</button>
   </div>
+  <script>
+    const updateConnection=()=>document.getElementById("connectivity").hidden=navigator.onLine;
+    addEventListener("online",updateConnection);
+    addEventListener("offline",updateConnection);
+    updateConnection();
+    const reloadButton=document.getElementById("slow-reload");
+    reloadButton.onclick=()=>location.reload();
+    let slowTimer;
+    function watchLoginDelay(){
+      clearTimeout(slowTimer);
+      reloadButton.hidden=true;
+      slowTimer=setTimeout(()=>{
+        const overlay=document.getElementById("loading-overlay");
+        if(overlay.style.display!=="none" && !overlay.querySelector(".spinner").hidden)reloadButton.hidden=false;
+      },8000);
+    }
+    watchLoginDelay();
+  </script>
 
   <!-- 학생 프로필 모달 -->
   <dialog id="profile-modal" aria-labelledby="profile-title"></dialog>
@@ -221,6 +242,7 @@
     <div id="qr-batch-list"></div>
     <footer>
       <p id="qr-batch-status" role="status"></p>
+      <progress id="batch-progress" aria-label="출석 처리 진행률" hidden></progress>
       <div>
         <button type="button" class="btn" id="qr-batch-close">취소</button>
         <button type="button" class="btn btn-primary" id="qr-batch-save">승인</button>
@@ -267,6 +289,7 @@
   <dialog id="qr-desk" class="qr-window">
     <div class="qr-line"><h2>QR 출석</h2><button id="qr-close" class="btn">닫기</button></div>
     <label>출석 주일<input type="date" id="qr-date"></label>
+    <label><input type="checkbox" id="scan-sound"> QR 인식음</label>
     <button class="btn btn-primary" id="station-start">태블릿 전용 출석 시작</button>
     <div class="qr-line">
       <button id="qr-camera" class="btn btn-primary">카메라 시작</button>
@@ -1029,17 +1052,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-7"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-7"></script>
-  <script type="module" src="scripts/students.js?v=20261228-7"></script>
-  <script type="module" src="scripts/records.js?v=20261228-7"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-7"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-7"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-7"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-7"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-7"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-7"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-7"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-8"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-8"></script>
+  <script type="module" src="scripts/students.js?v=20261228-8"></script>
+  <script type="module" src="scripts/records.js?v=20261228-8"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-8"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-8"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-8"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-8"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-8"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-8"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-8"></script>
 
 </body>
 </html>

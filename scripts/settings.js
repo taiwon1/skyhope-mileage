@@ -1,6 +1,6 @@
-import {db} from "./firebase.js?v=20261228-7";
+import {db} from "./firebase.js?v=20261228-8";
 import {doc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import {toLocalDate} from "./utils.js?v=20261228-7";
+import {toLocalDate} from "./utils.js?v=20261228-8";
 
 const defaults = {
   "주일예배 출석":100, "얼리버드":150, "금요기도회 참석":50, "대표기도":300,
@@ -37,11 +37,11 @@ function updateLabels() {
   window.dispatchEvent(new Event("policy-changed"));
 }
 
-export function watchSettings(ready,failed) {
-  let started=false;
-  onSnapshot(config,{includeMetadataChanges:true},snap=>{
-    if (snap.metadata?.hasPendingWrites) return;
-    const data=snap.data() || {};
+export function watchSettings(failed) {
+  let started=false, ready, latest, stopped=false;
+  function apply(){
+    if (!ready || !latest || stopped) return;
+    const data=latest;
     if (started && policy.revision===(data.revision||0)) return;
     policy={cutoff:"10:00",revision:0,...data};
     Object.assign(points,defaults,data.points);
@@ -51,7 +51,13 @@ export function watchSettings(ready,failed) {
       if (window.authState?.isAdmin) initSettings();
       ready();
     }
-  },failed);
+  }
+  onSnapshot(config,{includeMetadataChanges:true},snap=>{
+    if (snap.metadata?.hasPendingWrites || snap.metadata?.fromCache) return;
+    latest=snap.data() || {};
+    apply();
+  },()=>{stopped=true;failed();});
+  return callback=>{ready=callback;apply();};
 }
 
 export function markMove(tx,movedFrom,movedTo) {

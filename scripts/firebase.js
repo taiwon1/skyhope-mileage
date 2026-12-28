@@ -7,6 +7,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+if(location.protocol==="https:" && "serviceWorker" in navigator){
+  navigator.serviceWorker.register("./sunday-worker.js",{scope:"./"}).catch(()=>{});
+}
+
 const firebaseConfig = {
   apiKey: "AIzaSyCwE_Yc9IjqfDXdTSff1D8yazBgotqP0_Y",
   authDomain: "skyhope-mileage.firebaseapp.com",

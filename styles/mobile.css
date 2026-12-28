@@ -433,5 +433,21 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #accounts .account-name[aria-expanded=true]:before{transform:rotate(225deg)}
 #accounts .account-options :is(.cancel-invite,.edit-pupil){grid-column:1/-1}
 #accounts .account-options .cancel-invite{background:#fff0f2;color:#aa3743}
+#slow-reload[hidden]{display:none!important}
 #invite-added[hidden]{display:none}
 #invite-added{color:var(--purple);background:var(--purple-bg);margin:8px 0}
+#history-loading,#connectivity{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;background:#16264a;color:white;border-radius:14px;padding:12px 16px;z-index:12000;font-size:14px;pointer-events:none;word-break:keep-all}
+#connectivity{background:#803712}
+#history-loading[hidden],#connectivity[hidden],#batch-progress[hidden]{display:none}
+#batch-progress{width:100%;height:7px;accent-color:#3157ed;display:block;margin:6px 0}
+button[aria-busy=true]::after,.save-status.pending::before,#station[data-scan=checking] #station-hint::before{content:"";display:inline-block;vertical-align:middle;width:.85em;height:.85em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-inline:6px}
+#roll-body.skeleton,#my-total.skeleton{background:linear-gradient(105deg,#e1e7f5 30%,#f5f8ff 50%,#e1e7f5 70%);background-size:220% 100%;color:transparent;border-radius:12px;pointer-events:none}
+#roll-body.skeleton{min-height:106px}
+#my-total.skeleton{max-width:120px;opacity:.65}
+@media(prefers-reduced-motion:no-preference){
+  button:active:not(:disabled){scale:.97}
+  button[aria-busy=true]::after,.save-status.pending::before,#station[data-scan=checking] #station-hint::before{animation:busy-spin .8s linear infinite}
+  .skeleton{animation:busy-wave 1.5s ease-in-out infinite}
+}
+@keyframes busy-spin{to{transform:rotate(360deg)}}
+@keyframes busy-wave{from{background-position:100% 0}to{background-position:-100% 0}}

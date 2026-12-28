@@ -1,23 +1,34 @@
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-7";
-import { mayView } from "./settings.js?v=20261228-7";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-7";
-import { studentList } from "./students.js?v=20261228-7";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-8";
+import { mayView } from "./settings.js?v=20261228-8";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-8";
+import { studentList } from "./students.js?v=20261228-8";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261228-7";
-import { startListener as startRecords  } from "./records.js?v=20261228-7";
-import { startListener as startStudents } from "./students.js?v=20261228-7";
-import { startListener as startNotices  } from "./notice.js?v=20261228-7";
-export { showAlert } from "./utils.js?v=20261228-7";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261228-8";
+import { startListener as startRecords  } from "./records.js?v=20261228-8";
+import { startListener as startStudents } from "./students.js?v=20261228-8";
+import { startListener as startNotices  } from "./notice.js?v=20261228-8";
+export { showAlert } from "./utils.js?v=20261228-8";
 
 // ── 탭 전환 ──────────────────────────────────────────────
-function showTab(id) {
+let navigation=0;
+async function showTab(id) {
   if (!window.authState.isAdmin && !window.authState.isTeacher) return;
   if (["summary", "ranking"].includes(id) && !mayView(id)) return;
   if (id === "attend" && !window.authState?.isAdmin && !window.authState?.isTeacher) return;
+  const request=++navigation;
+  const loading=document.getElementById("history-loading");
+  loading.hidden=true;
+  if(id!=="home" && !window.records.hasRecords()){
+    loading.hidden=false;
+    const ok=await window.records.ensureHistory();
+    if(request!==navigation)return;
+    loading.hidden=true;
+    if(!ok || document.body.dataset.view!=="staff")return;
+  }
   // 섹션
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
   document.getElementById("tab-" + id).classList.add("active");
@@ -38,7 +49,7 @@ function showTab(id) {
   if (id === "attend")  { window.attendance.render(); window.attendance.renderPersonSearch(); }
 
   // 스크롤 맨 위로
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function recentSunday() {
@@ -53,6 +64,7 @@ function selectSunday(date) {
   if (!validDate(date) || date<"1900-01-07" || new Date(date+"T12:00:00").getDay()!==0) {
     alert("오늘까지의 일요일을 선택해주세요.");
   } else selectedSunday=date===recentSunday()?"":date;
+  if(selectedSunday && !window.records.hasRecords(selectedSunday))window.records.ensureHistory();
   renderHome();
 }
 function shiftSunday(days) {
@@ -78,7 +90,12 @@ function renderHome() {
   document.getElementById("sunday-count").textContent = attendance.length + "명";
   document.getElementById("sunday-detail").textContent = "얼리버드 " + early + "명   ·   일반 " + (attendance.length - early) + "명";
   const roll=document.getElementById("roll-body");
-  if (!queueReady || !rosterReady || !recordsReady) {
+  const loading=!queueReady || !rosterReady || !recordsReady || !window.records.hasRecords(date);
+  roll.classList.toggle("skeleton",loading);
+  roll.setAttribute("aria-busy",String(loading));
+  if (loading) {
+    document.getElementById("sunday-count").textContent="확인 중";
+    document.getElementById("sunday-detail").textContent="";
     roll.textContent="반별 출석 정보를 확인하고 있어요.";
     return;
   }
@@ -198,8 +215,8 @@ export function init() {
     // records 업데이트 시 학생 칩 미출석 상태 갱신
     if (window.students && window.students.rerender)
       window.students.rerender();
-  });
-
+  },recentSunday());
+  renderHome();
   startStudents();
   startNotices();
   startNewcomers();

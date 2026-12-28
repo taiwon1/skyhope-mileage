@@ -4,7 +4,7 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { db } from "./firebase.js?v=20261228-7";
+import { db } from "./firebase.js?v=20261228-8";
 import {
   collection,
   doc,
@@ -12,15 +12,14 @@ import {
   where,
   onSnapshot,
   query,
-  orderBy,
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-7";
-import { studentList } from "./students.js?v=20261228-7";
-import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-7";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-8";
+import { studentList } from "./students.js?v=20261228-8";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-8";
 
-import {points as POINTS} from "./settings.js?v=20261228-7";
+import {points as POINTS} from "./settings.js?v=20261228-8";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
@@ -257,12 +256,15 @@ async function add() {
   button.setAttribute('aria-busy', 'true');
   status.className = 'save-status pending';
   status.textContent = entries.length + '건을 저장하고 있어요. 다시 누르지 않아도 됩니다.';
+  const slow=setTimeout(()=>{status.textContent='연결이 느려요. 저장 결과를 확인하고 있으니 이 화면을 유지해 주세요.';},4000);
   try {
     const count = await runTransaction(db, async tx => {
       // Deterministic IDs prevent duplicate writes across tabs; legacy records are also checked.
       const refs = entries.map(r=>doc(db,'records',activityId(r)));
-      const saved = await Promise.all(refs.map(ref=>tx.get(ref)));
-      const students = await Promise.all(entries.map(r=>tx.get(doc(db,'students',r.name))));
+      const [saved,students] = await Promise.all([
+        Promise.all(refs.map(ref=>tx.get(ref))),
+        Promise.all(entries.map(r=>tx.get(doc(db,'students',r.name))))
+      ]);
       if (!window.authState?.isAdmin && !window.authState?.isTeacher) throw Error('로그인 후 다시 시도해주세요');
       let count = 0;
       entries.forEach((r,i)=>{
@@ -284,6 +286,7 @@ async function add() {
     status.textContent = '저장하지 못했습니다. 입력은 유지되어 있으니 연결 확인 후 다시 눌러주세요.';
     showAlert('record', '저장 실패: ' + e.message, 'error');
   } finally {
+    clearTimeout(slow);
     saving = false;
     controls.forEach((el, i) => el.disabled = wasDisabled[i]);
     button.textContent = originalLabel;
@@ -666,14 +669,39 @@ function exportCSV(year) {
 }
 
 // ── Firestore 실시간 리스너 ───────────────────────────────
-export function startListener(onUpdate) {
-  const q = query(collection(db, "records"), orderBy("createdAt", "desc"));
-  onSnapshot(q, (snap) => {
-    recordList = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
-    window.dispatchEvent(new Event("records-updated"));
-    render();
-    if (onUpdate) onUpdate();
-  }, listenerError("활동 기록"));
+// Keep the boundary fixed for this session, including when the next Sunday starts.
+let boundary, recent, older, startOlder, pendingHistory;
+export function hasRecords(date) {
+  return !!recent && (date >= boundary || !!older);
+}
+export function ensureHistory() {
+  if (!pendingHistory) pendingHistory=startOlder();
+  return pendingHistory;
+}
+export function startListener(onUpdate,sunday) {
+  boundary=sunday;
+  const receive=(op,assign)=>new Promise(resolve=>{
+    const q=query(collection(db,"records"),where("date",op,boundary));
+    onSnapshot(q,{includeMetadataChanges:true},snap=>{
+      if (snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return;
+      assign(snap.docs.map(d=>({_id:d.id,...d.data()})));
+      if (recent) {
+        // A date edit may move a record between the two live queries.
+        const byId=new Map();
+        for(const r of [...(older||[]),...recent])byId.set(r._id,r);
+        recordList=[...byId.values()].sort((a,b)=>b.createdAt-a.createdAt);
+        window.dispatchEvent(new Event("records-updated"));
+        render();
+        onUpdate();
+      }
+      resolve(true);
+    },err=>{
+      listenerError("활동 기록")(err);
+      resolve(false);
+    });
+  });
+  const current=receive(">=",rows=>recent=rows);
+  startOlder=()=>Promise.all([current,receive("<",rows=>older=rows)]).then(results=>results.every(Boolean));
 }
 
 // ── 체크박스 새로고침 (학생 목록 변경 시 외부에서 호출) ──
@@ -691,6 +719,8 @@ function resetToPage1() {
 
 // 전역 노출
 window.records = {
+  ensureHistory,
+  hasRecords,
   add,
   remove,
   onActivityChange,

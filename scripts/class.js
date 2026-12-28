@@ -1,4 +1,4 @@
-import {db} from "./firebase.js?v=20261228-7";
+import {db} from "./firebase.js?v=20261228-8";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserSessionPersistence} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -17,12 +17,13 @@ form.onsubmit=async e=>{
   e.preventDefault();
   const [id,pw,button]=form.elements;
   button.disabled=true;
+  button.textContent="로그인 중…";
   try{
     await setPersistence(auth,browserSessionPersistence);
     const login=id.value.trim().toLowerCase();
     await signInWithEmailAndPassword(auth,login.includes("@")?login:login+"@students.skyhope.example",pw.value);
   }catch{status.textContent="아이디와 비밀번호를 확인해 주세요. 처음에는 개인 초대 링크에서 비밀번호를 먼저 설정하세요.";}
-  finally{pw.value="";button.disabled=false;}
+  finally{pw.value="";button.disabled=false;button.textContent="로그인";}
 };
 function message(data){
   const date=new Date(data.expires).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
@@ -46,26 +47,34 @@ async function load(user){
     if(data.name!==row.name||data.expires!==row.expires||data.teacher!==row.teacher)throw Error();
     return data;
   }
-  const rows=await Promise.allSettled(Array.from({length:Number(count)},(_,i)=>read(i)));
-  if(rev!==revision)return;
-  const valid=rows.flatMap((r,i)=>r.status==="fulfilled"?[{...r.value,i}]:[]);
-  if(!valid.length){
-    status.textContent="표시할 초대가 없어요. 담당 반과 로그인 계정, 초대 사용 여부 및 인터넷 연결을 확인해 주세요.";
-    return;
-  }
-  el("#title").textContent=valid[0].teacher.replace(/T$/,"")+" 선생님 반 · "+valid.length+"명";
-  status.textContent="학생 본인에게만 개인톡으로 전달하세요. 이미 사용했거나 만료된 링크는 제외됩니다.";
-  for(const row of valid){
-    const card=document.createElement("article"),info=document.createElement("div"),sub=document.createElement("small"),button=document.createElement("button");
+  let available=0;
+  const slots=Array.from({length:Number(count)},()=>{
+    const card=document.createElement("article");
+    card.className="loading";
+    main.append(card);
+    return card;
+  });
+  const results=await Promise.allSettled(slots.map(async(card,i)=>{
+    const row={...await read(i),i};
+    if(rev!==revision)return;
+    card.className="";
+    el("#title").textContent=row.teacher.replace(/T$/,"")+" 선생님 반 · "+(++available)+"명";
+    const info=document.createElement("div"),sub=document.createElement("small"),button=document.createElement("button");
     info.textContent=row.name+" · "+row.grade;
     sub.textContent=row.login;
     info.append(sub);
     button.textContent="개인톡 복사";
     button.onclick=async()=>{
       button.disabled=true;
+      button.textContent="확인 중…";
       try{
         const data=await read(row.i);
-        if(rev!==revision||data.name!==row.name||data.login!==row.login)return;
+        if(rev!==revision)return;
+        if(data.name!==row.name||data.login!==row.login){
+          button.textContent="정보 변경";
+          status.textContent="초대 정보가 바뀌었어요. 새로고침 후 다시 확인하세요.";
+          return;
+        }
         const text=message(data);
         try{await navigator.clipboard.writeText(text);button.textContent="복사 완료";}
         catch{
@@ -74,10 +83,16 @@ async function load(user){
           area.onblur=()=>area.remove();
         }
         button.disabled=false;
-      }catch{button.textContent="다시 확인";status.textContent="초대 상태나 연결이 변경됐어요. 새로고침해 주세요.";}
+      }catch{button.disabled=false;button.textContent="다시 확인";status.textContent="연결을 확인하고 다시 시도해 주세요.";}
     };
-    card.append(info,button);main.append(card);
-  }
+    card.append(info,button);
+  }));
+  if(rev!==revision)return;
+  slots.forEach(card=>{if(card.className==="loading")card.remove();});
+  const interrupted=results.some(r=>r.status==="rejected" && r.reason?.code!=="permission-denied");
+  status.textContent=interrupted?"일부 초대를 확인하지 못했어요. 연결을 확인하고 새로고침하세요.":
+    available?"학생 본인에게만 개인톡으로 전달하세요. 이미 사용했거나 만료된 링크는 제외됩니다.":
+    "표시할 초대가 없어요. 담당 반과 로그인 계정, 초대 사용 여부 및 인터넷 연결을 확인해 주세요.";
 }
 onAuthStateChanged(auth,user=>load(user).catch(()=>{clear();status.textContent="연결을 확인하고 다시 열어 주세요."}));
 window.addEventListener("hashchange",()=>location.reload());

@@ -278,6 +278,26 @@ async function browserCheck(){
             report(role+' QR approval',(await db.doc('records/'+qid(target)).get()).get('authorUid'),role);
             report(role+' QR queue cleared',(await db.doc('attendanceQueue/'+qid(target)).get()).exists,false);
             if(role==='teacher'){
+              const group=['다학생','라학생','마학생'];
+              const setup=db.batch(),cleanup=db.batch();
+              for(const n of group){
+                const pupil=db.doc('students/'+n),queue=db.doc('attendanceQueue/'+qid(n));
+                setup.set(pupil,{name:n,qrToken:null,teacher:'박태원T',qrVersion:'v1',grade:'1학년'});
+                setup.set(queue,{name:n,date:sunday,token:null,qrVersion:'v1',scanId:'1'.repeat(32),localTime:'09:45:00',cutoff:'10:00'});
+                cleanup.delete(pupil).delete(queue).delete(db.doc('records/'+qid(n)));
+              }
+              await setup.commit();
+              try{
+                await page.waitForFunction(()=>document.querySelectorAll('.roll-row button.pending').length===3);
+                await page.click('.roll-batch');
+                await page.click('#qr-batch-save');
+                await page.waitForFunction(()=>!document.querySelector('#qr-batch-save').disabled || document.querySelector('#qr-batch-status').textContent.includes('3명 승인 완료'));
+                for(const n of group){
+                  report('일괄 승인 '+n,(await db.doc('records/'+qid(n)).get()).get('authorUid'),role);
+                  report('대기 해제 '+n,(await db.doc('attendanceQueue/'+qid(n)).get()).exists,false);
+                }
+                await page.click('#qr-batch-close');
+              }finally{await cleanup.commit()}
               await page.click('#quick-attend');
               report('teacher attendance filter locked',await page.isDisabled('#in-filter-teacher'),true);
               report('교사 수동 출석의 타 반 선택 제한',await page.locator('input[name="cb-normal"][value="나학생"]').count(),0);

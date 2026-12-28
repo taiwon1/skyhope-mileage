@@ -1,10 +1,10 @@
-import { db } from "./firebase.js?v=20261228-7";
+import { db } from "./firebase.js?v=20261228-8";
 import { collection, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { toLocalDate, attendanceRecords } from "./utils.js?v=20261228-7";
-import { initRollover } from "./rollover.js?v=20261228-7";
-import { markMove } from "./settings.js?v=20261228-7";
+import { toLocalDate, attendanceRecords } from "./utils.js?v=20261228-8";
+import { initRollover } from "./rollover.js?v=20261228-8";
+import { markMove } from "./settings.js?v=20261228-8";
 
-import {getStudent} from "./students.js?v=20261228-7";
+import {getStudent} from "./students.js?v=20261228-8";
 export function canAttend(student){
   const user=window.authState;
   return !!(user?.isAdmin || user?.isManager || (user?.isTeacher && user.teacher?.trim() && user.teacher===student?.teacher));
@@ -74,8 +74,16 @@ export function initYears() {
     }
     el("more").hidden = logs.length <= count;
   }
-  el("open").onclick = ()=>{
+  el("open").onclick = async ()=>{
     if (!window.authState.isAdmin) return;
+    if(!window.records.hasRecords()){
+      el("open").disabled=true;
+      document.getElementById("history-loading").hidden=false;
+      const ready=await window.records.ensureHistory();
+      el("open").disabled=false;
+      document.getElementById("history-loading").hidden=true;
+      if(!ready || !window.authState.isAdmin || document.body.dataset.view!=="staff")return;
+    }
     desk.showModal(); rollover.open();
     count=30;
     render();

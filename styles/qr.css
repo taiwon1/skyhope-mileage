@@ -67,9 +67,11 @@ body[data-view=station] #station{display:flex!important;flex-direction:column;po
 #station-result svg{width:24%;flex:none;fill:var(--scan-color);margin-bottom:2%}
 #station-result path{fill:none;stroke:#142e64;stroke-width:7;stroke-linejoin:round;stroke-linecap:round}
 #station[data-scan=duplicate] .scan-check,#station:not([data-scan=duplicate]) .scan-clock{display:none}
-#station[data-scan=duplicate] #station-result{background:#30466b}
-:is(#station,#qr-desk):is([data-scan=checking],[data-scan=received]){--scan-color:#ffda34}
-:is(#station,#qr-desk)[data-scan=duplicate]{--scan-color:#c1dbff}
+#station[data-scan=duplicate] #station-result{background:#82400b}
+#station[data-scan=received] #station-result{background:#126546}
+:is(#station,#qr-desk)[data-scan=checking]{--scan-color:#ffda34}
+:is(#station,#qr-desk)[data-scan=received]{--scan-color:#42eb94}
+:is(#station,#qr-desk)[data-scan=duplicate]{--scan-color:#ffae48}
 :is(#station,#qr-desk)[data-scan=error]{--scan-color:#ff6961}
 #station[data-scan]::after{
   content:"";position:fixed;inset:0;z-index:2;pointer-events:none;
@@ -80,7 +82,10 @@ body[data-view=station] #station{display:flex!important;flex-direction:column;po
 }
 #station[data-scan=error] #station-hint{color:#b12835;font-weight:700}
 #qr-desk[data-scan]:not([data-scan=""]) #qr-video{outline:5px solid var(--scan-color)}
-#qr-desk[data-scan=checking] #qr-feedback,#qr-desk[data-scan=received] #qr-feedback{background:#fff5bc;color:#584200;box-shadow:inset 0 0 0 2px #ffda34}
+#qr-desk[data-scan=checking] #qr-feedback{background:#fff5bc;color:#584200;box-shadow:inset 0 0 0 2px #ffda34}
+#qr-desk[data-scan=received] #qr-feedback{background:#d9fbe8;color:#126546}
+#qr-desk[data-scan=duplicate] #qr-feedback{background:#ffedd5;color:#82400b}
+#qr-desk #scan-sound{width:18px;height:18px;min-height:0;vertical-align:middle}
 @media(prefers-reduced-motion:no-preference){
   #station[data-scan=checking] .station-lens{animation:scan-focus .24s ease-out}
   #station[data-scan=received] #station-result svg{animation:scan-pop .38s ease-out}

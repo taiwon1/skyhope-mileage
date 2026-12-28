@@ -22,7 +22,10 @@ function snapshot(ref) {
 function querySnapshot(ref) {
   let docs = Object.keys(state[ref.name] || {}).map(id => snapshot({ name: ref.name, id }));
   for (const f of ref.filters || []) {
-    if (f.field) docs = docs.filter(d => d.data()[f.field] === f.value);
+    if (f.field) docs = docs.filter(d => {
+      const value=d.data()[f.field];
+      return f.operator==='>=' ? value>=f.value : f.operator==='<' ? value<f.value : value===f.value;
+    });
     if (f.sort) docs.sort((a,b) => ((a.data()[f.sort] > b.data()[f.sort]) ? 1 : -1) * (f.direction === 'desc' ? -1 : 1));
   }
   return { docs, size: docs.length, empty: !docs.length, forEach: fn => docs.forEach(fn) };

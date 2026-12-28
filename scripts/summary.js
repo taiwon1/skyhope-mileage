@@ -1,12 +1,12 @@
-import { kstToday, escapeHTML } from "./utils.js?v=20261228-7";
-import { mayView } from "./settings.js?v=20261228-7";
+import { kstToday, escapeHTML } from "./utils.js?v=20261228-8";
+import { mayView } from "./settings.js?v=20261228-8";
 /**
  * summary.js
  * 월별 마일리지 정산 — 합계만 노출, 클릭 시 항목 + 출석횟수 펼침
  */
 
-import { recordList } from "./records.js?v=20261228-7";
-import { studentList, getStudent } from "./students.js?v=20261228-7";
+import { recordList } from "./records.js?v=20261228-8";
+import { studentList, getStudent } from "./students.js?v=20261228-8";
 
 const ACTIVITY_KEYS = [
   { key: "attend", label: "주일출석" },
