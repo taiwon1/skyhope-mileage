@@ -4,17 +4,17 @@
  * tc + 읽기전용: 카드 조회만
  */
 
-import { db } from "./firebase.js?v=20261228-8";
+import { db } from "./firebase.js?v=20261228-9";
 import {
   collection, deleteDoc,
   doc, onSnapshot, orderBy, query, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { showAlert, validDate, validName, activityId, listenerError } from "./utils.js?v=20261228-8";
-import { studentList } from "./students.js?v=20261228-8";
-import { createRecord } from "./history.js?v=20261228-8";
-import { points } from "./settings.js?v=20261228-8";
+import { showAlert, validDate, validName, activityId, listenerError } from "./utils.js?v=20261228-9";
+import { studentList } from "./students.js?v=20261228-9";
+import { createRecord } from "./history.js?v=20261228-9";
+import { points } from "./settings.js?v=20261228-9";
 
-import { recordList } from "./records.js?v=20261228-8";
+import { recordList } from "./records.js?v=20261228-9";
 let newcomerList = [];
 let graduating = false;
 

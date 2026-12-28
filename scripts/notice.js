@@ -9,19 +9,19 @@
  *   recordDate   (새친구 — 활동기록 날짜, "YYYY-MM-DD")
  */
 
-import { db } from "./firebase.js?v=20261228-8";
+import { db } from "./firebase.js?v=20261228-9";
 import {
   collection, addDoc, deleteDoc, doc,
   onSnapshot, orderBy, query, serverTimestamp,
   setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261228-8";
+import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261228-9";
 
 function noticeText(value) {
   return escapeHTML(value).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu, "").trim();
 }
-import { recordList } from "./records.js?v=20261228-8";
-import { studentList } from "./students.js?v=20261228-8";
+import { recordList } from "./records.js?v=20261228-9";
+import { studentList } from "./students.js?v=20261228-9";
 
 let noticeList = null;
 let newcomerPage = 1;
@@ -316,7 +316,7 @@ function switchInputTab(tab) {
 // ── 탭 열릴 때 날짜 초기화 ───────────────────────────────
 function initDate() {
   const el = document.getElementById("newcomer-date");
-  if (el && !el.value) el.value = toLocalDate();
+  if (el && !el.value) el.value = el.defaultValue = toLocalDate();
 }
 
-window.notice = { add: () => saveOnce(add), addNewcomer: () => saveOnce(addNewcomer), remove, render, switchInputTab, initDate, goPage };
+window.notice = { get saving(){return saving;}, add: () => saveOnce(add), addNewcomer: () => saveOnce(addNewcomer), remove, render, switchInputTab, initDate, goPage };

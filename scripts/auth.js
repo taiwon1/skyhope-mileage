@@ -4,18 +4,18 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-8";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-8";
-import { init } from "./app.js?v=20261228-8";
-import { renderStats } from "./student-stats.js?v=20261228-8";
-import { setupStation } from "./station.js?v=20261228-8";
-import { setupIllustrations } from "./illustration.js?v=20261228-8";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-8";
-import { initYears } from "./history.js?v=20261228-8";
-import { watchSettings } from "./settings.js?v=20261228-8";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-8";
-import { studentList } from "./students.js?v=20261228-8";
-import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-8";
+import { db } from "./firebase.js?v=20261228-9";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-9";
+import { init } from "./app.js?v=20261228-9";
+import { renderStats } from "./student-stats.js?v=20261228-9";
+import { setupStation } from "./station.js?v=20261228-9";
+import { setupIllustrations } from "./illustration.js?v=20261228-9";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-9";
+import { initYears } from "./history.js?v=20261228-9";
+import { watchSettings } from "./settings.js?v=20261228-9";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-9";
+import { studentList } from "./students.js?v=20261228-9";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-9";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -525,6 +525,7 @@ function updateStaffInvites(){
     const account=invitedAccounts.get(row.dataset.uid);
     const duty=row.querySelector('[aria-label="교사 구분"]');
     const value=!duty.dataset.assigned?"general":account?.duty==="assistant"?"assistant":"lead";
+    duty.dataset.savedValue=value;
     if(!duty.dataset.edited) duty.value=value;
     row.querySelector(".account-kind").textContent=row.dataset.role==="manager"?"교역자":duty.querySelector('[value="'+value+'"]').text;
     row.querySelector(".staff-reset").hidden=!!account?.invited;
@@ -565,6 +566,7 @@ function watchTeachers() {
       };
       level.onchange();
       options.append(level,duty,select);
+      for(const field of [level,duty,select]) field.dataset.savedValue=field.value;
       for (const action of ["변경 저장"]) {
         const button = element("button", action);
         button.onclick = async () => {
@@ -648,6 +650,7 @@ function watchRequests() {
       select.hidden=true;
       if(status==="approved")options.append(editStudentButton(name));
       options.append(level,select);
+      for(const field of [level,select]) field.dataset.savedValue=field.value;
       const previous = status === "pending" && linked.get(name);
       const actions = status === "pending" ? [previous ? "계정 교체" : "승인", "거절"] : ["권한 변경","연결 해제"];
       for (const action of actions) {

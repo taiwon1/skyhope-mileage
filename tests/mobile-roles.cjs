@@ -24,6 +24,16 @@ module.exports=async(page,base,seed)=>{
     await page.click('#login-submit');
     await page.waitForSelector(role==='student'?'#my-list > div':'#staff-name');
     if(role!=='student')assert.equal(await page.evaluate(()=>window.authState.isManager),role==='manager');
+    const refresh=page.locator('.refresh-icon:visible');
+    for(const [width,height] of sizes){
+      await page.setViewportSize({width,height});
+      const icon=await refresh.boundingBox(),brand=await page.locator('.brand:visible').boundingBox();
+      const logout=await page.locator('.logout:visible').boundingBox();
+      assert(icon.width>=44 && icon.height>=44 && brand.x+brand.width<=icon.x && icon.x+icon.width<=logout.x && logout.x+logout.width<=width);
+    }
+    await page.evaluate(()=>{window.confirm=()=>false;});
+    await Promise.all([page.waitForEvent('load'),refresh.click()]);
+    await page.waitForSelector(role==='student'?'#my-list > div':'#staff-name');
     async function check(name,selector){
       const root=page.locator(selector).first();
       await root.waitFor({state:'visible'});

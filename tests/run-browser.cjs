@@ -196,7 +196,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-8');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-9');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -310,12 +310,23 @@ test('느린 저장 즉시 표시·중복 클릭 방지·실패 입력 유지와
   await page.evaluate(()=>{window.records.onActivityChange();document.querySelector('input[name="stu-cb"]').checked=true;window.__transactionGate=new Promise(resolve=>window.__releaseTransaction=resolve);window.__pendingSave=window.records.add()});
   assert.equal(await page.locator('#record-save-button').isDisabled(),true);
   assert.match(await page.locator('#record-save-status').innerText(),/저장하고/);
+  await page.evaluate(()=>{window.alert=msg=>window.blockedRefresh=msg;window.confirm=()=>false;});
+  await page.locator('.refresh-icon:visible').click();
+  assert.match(await page.evaluate(()=>window.blockedRefresh),/저장 중/);
   const before=await writes();await page.evaluate(()=>window.records.add());assert.equal(await writes(),before);
   await page.evaluate(async()=>{window.__failNextWrite=true;window.__releaseTransaction();await window.__pendingSave;window.__transactionGate=null});
   assert.equal(await page.locator('#record-save-button').isEnabled(),true);
   assert.equal(await page.locator('input[name="stu-cb"]:checked').count(),1);
   assert.match(await page.locator('#record-save-status').innerText(),/저장하지 못/);
   await page.evaluate(()=>window.records.add());assert.match(await page.locator('#record-save-status').innerText(),/1건 저장 완료/);
+  const [animation]=await Promise.all([
+    page.evaluate(()=>{
+      document.querySelector('.header-refresh').click();
+      return getComputedStyle(document.querySelector('header .refresh-icon'),'::before').animationName;
+    }),
+    page.waitForEvent('load')
+  ]);
+  assert.equal(animation,'busy-spin');
 });
 
 test('저장 중 관리자 삭제 차단·로그아웃 시 미확정 저장 거부 및 버튼 복구',async()=>{
@@ -341,6 +352,27 @@ test('모바일 교사 정산 메뉴·체크박스 크기·관리자 재로그�
   await tab('ranking');assert.ok((await page.locator('#ranking-list').innerText()).length>0);
 });
 
+test('로고·새로고침 버튼은 필터를 무시하고 다른 탭의 작성 내용도 보호',async()=>{
+  await role('admin');
+  await tab('record');
+  await page.evaluate(()=>{
+    window.prompts=[];
+    window.confirm=msg=>{window.prompts.push(msg);return false};
+    document.getElementById('rec-filter-name').value='검색';
+    document.getElementById('notice-title').value='작성한 공지';
+  });
+  const refresh=page.locator('.refresh-icon:visible');
+  await refresh.click();
+  assert.equal(await page.inputValue('#notice-title'),'작성한 공지');
+  await fill({'notice-title':'','in-student':'새학생'});
+  await page.locator('.header-refresh').click();
+  await fill({'in-student':'','in-etc-name':'봉사'});
+  await refresh.click();
+  assert.equal(await page.evaluate(()=>window.prompts.length),3);
+  await fill({'in-etc-name':''});
+  await Promise.all([page.waitForEvent('load'),refresh.click()]);
+  await page.waitForSelector('#staff-name');
+});
 test('모바일 학생 선택 3열·전체 선택 동일 크기 및 제목 새로고침',async()=>{
  await role('teacher');await tab('record');
  await page.evaluate(students=>window.__db.replace('students',students),seed.students);

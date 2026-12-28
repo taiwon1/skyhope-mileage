@@ -4,7 +4,8 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { db } from "./firebase.js?v=20261228-8";
+import { rememberActivity } from "./refresh.js?v=20261228-9";
+import { db } from "./firebase.js?v=20261228-9";
 import {
   collection,
   doc,
@@ -15,11 +16,11 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-8";
-import { studentList } from "./students.js?v=20261228-8";
-import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-8";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-9";
+import { studentList } from "./students.js?v=20261228-9";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-9";
 
-import {points as POINTS} from "./settings.js?v=20261228-8";
+import {points as POINTS} from "./settings.js?v=20261228-9";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
@@ -278,6 +279,7 @@ async function add() {
       return count;
     });
     status.className = 'save-status success';
+    rememberActivity();
     status.textContent = count + '건 저장 완료' + (entries.length > count ? ' · 기존 기록은 중복 적립하지 않았습니다.' : '');
     showAlert('record', count + '건 적립 완료! 이미 등록된 활동은 중복 적립하지 않았습니다.', 'success');
     document.querySelectorAll('#tab-record input[type="checkbox"]').forEach(cb=>cb.checked=false);

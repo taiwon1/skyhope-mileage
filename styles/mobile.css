@@ -433,6 +433,14 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #accounts .account-name[aria-expanded=true]:before{transform:rotate(225deg)}
 #accounts .account-options :is(.cancel-invite,.edit-pupil){grid-column:1/-1}
 #accounts .account-options .cancel-invite{background:#fff0f2;color:#aa3743}
+.header-actions{display:flex;align-items:center;gap:2px}
+.header-actions .refresh-icon,#personal .header-actions .refresh-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;cursor:pointer;border:none;border-radius:50%;background:transparent;touch-action:manipulation}
+.refresh-icon::before{content:"";width:21px;height:21px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359677e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10a8.2 8.2 0 1 0-.6 6M20 4v6h-6'/%3E%3C/svg%3E") center/contain no-repeat}
+[data-refresh]:focus-visible{outline:2px solid #3756f7;outline-offset:1px}
+.header-actions .refresh-icon:is(:active,:disabled),#personal .header-actions .refresh-icon:is(:active,:disabled){background:#e3e9fb}
+@media(prefers-reduced-motion:no-preference){
+  .refresh-icon:disabled::before{animation:busy-spin .55s linear infinite}
+}
 #slow-reload[hidden]{display:none!important}
 #invite-added[hidden]{display:none}
 #invite-added{color:var(--purple);background:var(--purple-bg);margin:8px 0}

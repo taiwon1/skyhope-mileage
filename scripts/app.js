@@ -1,17 +1,17 @@
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-8";
-import { mayView } from "./settings.js?v=20261228-8";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-8";
-import { studentList } from "./students.js?v=20261228-8";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-9";
+import { mayView } from "./settings.js?v=20261228-9";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-9";
+import { studentList } from "./students.js?v=20261228-9";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261228-8";
-import { startListener as startRecords  } from "./records.js?v=20261228-8";
-import { startListener as startStudents } from "./students.js?v=20261228-8";
-import { startListener as startNotices  } from "./notice.js?v=20261228-8";
-export { showAlert } from "./utils.js?v=20261228-8";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261228-9";
+import { startListener as startRecords  } from "./records.js?v=20261228-9";
+import { startListener as startStudents } from "./students.js?v=20261228-9";
+import { startListener as startNotices  } from "./notice.js?v=20261228-9";
+export { showAlert } from "./utils.js?v=20261228-9";
 
 // ── 탭 전환 ──────────────────────────────────────────────
 let navigation=0;
@@ -193,7 +193,7 @@ export function init() {
     document.getElementById("accounts").open = true;
     showTab("students");
   };
-  document.getElementById("in-date").value = recentSunday();
+  document.getElementById("in-date").defaultValue = recentSunday();
   const now       = kstToday();
   const thisMonth = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
   document.getElementById("sel-month").value = thisMonth;
