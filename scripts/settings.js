@@ -1,6 +1,6 @@
-import {db} from "./firebase.js?v=20261228-3";
+import {db} from "./firebase.js?v=20261228-4";
 import {doc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import {toLocalDate} from "./utils.js?v=20261228-3";
+import {toLocalDate} from "./utils.js?v=20261228-4";
 
 const defaults = {
   "주일예배 출석":100, "얼리버드":150, "금요기도회 참석":50, "대표기도":300,

@@ -23,7 +23,7 @@ export const httpsCallable=(_,name)=>async data=>{
     emit();return {data:{name:student,added}};
   }
   if(name==="issueInvitation" && window.authState?.isAdmin)
-    return {data:{login:data.login,temporary:"SH-"+"x".repeat(24)}};
+    return {data:{login:data.login,expires:Date.now()+(data.role==="student"?30:14)*86400000,temporary:"SH-"+"x".repeat(24)}};
   if(name==="startAcademicYear" && window.authState?.isAdmin){
     const {state,emit}=window.__db;
     const {year,rows}=data;

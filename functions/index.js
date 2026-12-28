@@ -11,7 +11,7 @@ const denied=()=>new HttpsError("permission-denied","계정과 권한을 다시 
 const invalid=()=>new HttpsError("failed-precondition","아이디와 임시 비밀번호를 확인하거나 재발급을 요청해주세요.");
 const validId=id=>typeof id==="string" && /^[^/]{1,128}$/.test(id);
 const recovery=uid=>db.collection("passwordRecovery").doc(uid);
-const ttl=24*60*60*1000;
+const dayMs=24*60*60*1000;
 
 async function identity(tx,uid) {
   const staff=(await tx.get(db.collection("staff").doc(uid))).data();
@@ -41,7 +41,7 @@ exports.issueTemporaryPassword=onCall(options,async request=>{
   if (!user.email || user.disabled || !user.providerData.some(p=>p.providerId==="password")) throw denied();
   const temporary="SH-"+randomBytes(18).toString("base64url");
   const hash=digest(temporary), ref=recovery(uid);
-  const expires=Date.now()+ttl;
+  const expires=Date.now()+dayMs;
   await db.runTransaction(async tx=>{
     const admin=await tx.get(db.collection("staff").doc(actor));
     const actorState=(await tx.get(recovery(actor))).data();
@@ -92,7 +92,7 @@ exports.changeTemporaryPassword=onCall(options,async request=>{
       const state=(await tx.get(ref)).data();
       if (state?.phase!=="changing" || state.hash!==hash) throw invalid();
       if(state.invite) tx.update(db.doc("accounts/"+uid),{invited:false});
-      tx.set(ref,{phase:"done",after,changedAt:Date.now(),actor:state.actor,issuedAt:state.expires-ttl});
+      tx.set(ref,{phase:"done",after,changedAt:Date.now(),actor:state.actor,issuedAt:state.issuedAt ?? (state.expires-dayMs)});
     });
     // Firestore rejects tokens with auth_time in the same second as revocation.
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,(after+1)*1000-Date.now())));
@@ -140,7 +140,8 @@ exports.issueInvitation=onCall(options,async request=>{
     throw denied();
   }
   if(user.email!==email || user.disabled) throw denied();
-  const uid=user.uid,temporary="SH-"+randomBytes(18).toString("base64url"),expires=Date.now()+ttl;
+  const uid=user.uid,temporary="SH-"+randomBytes(18).toString("base64url");
+  const issuedAt=Date.now(),expires=issuedAt+(role==="student"?30:14)*dayMs;
   const ref=recovery(uid),account=db.doc("accounts/"+uid);
   try{
     await db.runTransaction(async tx=>{
@@ -174,7 +175,7 @@ exports.issueInvitation=onCall(options,async request=>{
           tx.create(account,{name,login,status:"staff",previousStatus:"pending",invited:true});
         }
       }
-      tx.set(ref,{phase:"ready",invite:true,actor,started:Date.now(),expires,role:targetRole,name,hash:digest(temporary)});
+      tx.set(ref,{phase:"ready",invite:true,actor,started:issuedAt,issuedAt,expires,role:targetRole,name,hash:digest(temporary)});
     });
   }catch(e){
     // Only clean up this invocation's fresh, unlinked Auth identity on a confirmed rejection.

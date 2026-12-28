@@ -152,6 +152,8 @@ function showInvite(existing){
     link.hash="invite="+response.login+"."+response.temporary;
     byId("invite-url").value=link.href;
     byId("invite-info").textContent=data.name+" · 아이디 "+response.login;
+    const deadline=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"}).format(response.expires);
+    byId("invite-expiry").textContent=deadline+"까지 (한국 시간)";
     form.hidden=true;result.hidden=false;status.textContent="";
     const share=byId("invite-share");
     share.hidden=typeof navigator.share!=="function";
@@ -163,7 +165,7 @@ export function initInvites(){
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
   teacher.options[0].text="일반교사 (출석 조회만)";
   byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261228-3");
+    const {studentList}=await import("./students.js?v=20261228-4");
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){
@@ -178,7 +180,7 @@ export function initInvites(){
     if(!window.authState?.isAdmin || !invite.open || !url)return;
     status.textContent="";
     try {
-      await navigator.share({title:"하늘소망 고등부 마일리지",text:"고등부 마일리지 첫 로그인 안내입니다. 24시간 안에 아래 링크에서 비밀번호를 설정해 주세요. 본인만 사용할 수 있는 링크입니다.",url});
+      await navigator.share({title:"하늘소망 고등부 마일리지",text:"고등부 마일리지 첫 로그인 안내입니다. "+byId("invite-expiry").textContent+" 아래 링크에서 비밀번호를 설정해 주세요. 본인만 사용할 수 있는 링크입니다.",url});
     } catch(error) {
       if(error.name!=="AbortError") status.textContent="공유 메뉴를 열지 못했어요. 링크를 복사해서 전달해주세요.";
     }
@@ -191,7 +193,8 @@ export function initInvites(){
 }
 export function inviteButton(uid,login,name,role){
   const button=document.createElement("button");
-  button.textContent=login+" · 링크 만들기";
+  button.textContent="링크 만들기";
+  button.setAttribute("aria-label",name+" 링크 만들기");
   button.type="button";
   button.className="make-invite";
   button.onclick=()=>showInvite({uid,login,name,role});

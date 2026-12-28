@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-3" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-3">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-3">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-3">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-4" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-4">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-4">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-4">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -91,7 +91,7 @@
       <p id="invite-info"></p><input id="invite-url" readonly aria-label="일회용 초대 링크">
       <button class="btn btn-primary" id="invite-share" type="button">공유하기</button>
       <button class="btn" id="invite-copy" type="button">초대 링크 복사</button>
-      <p>24시간 이내 한 번만 사용할 수 있어요. 본인에게만 개별 전달해주세요.</p>
+      <p><span id="invite-expiry"></span> 한 번만 사용할 수 있어요.</p>
     </div>
     <p role="status"></p><button class="btn recovery-close">닫기</button>
   </dialog>
@@ -797,18 +797,20 @@
     <!-- ══ 학생 관리 ══ -->
     <div class="section" id="tab-students">
       <details class="card admin-only" id="accounts">
-        <summary>학생 계정 관리</summary>
-        <button id="invite-open" class="btn btn-primary">계정 초대</button>
-        <input id="account-search" type="search" aria-label="계정 검색" placeholder="학생·교직원 이름 또는 아이디 검색" autocomplete="off">
+        <summary>계정 관리</summary>
+        <div class="account-switch" role="group" aria-label="계정 구분">
+          <button type="button" id="show-students" aria-pressed="true">학생</button>
+          <button type="button" id="show-staff" aria-pressed="false">교직원</button>
+        </div>
+        <input id="account-search" type="search" aria-label="계정 검색" placeholder="이름 또는 아이디 검색" autocomplete="off">
         <p id="account-matches" role="status"></p>
         <div id="account-list"></div>
-        <h3>교사 · 교역자</h3>
-        <p>교사는 본인 기록을 수정·삭제합니다. 교역자는 모든 활동 기록과 일반 공지를 관리합니다.</p>
-        <p>담임과 보조교사는 담당 반 출석을 처리하고, 전체 반의 일반 활동을 등록할 수 있습니다. 일반교사는 출석을 조회하고 일반 활동만 등록할 수 있습니다.</p>
-        <button type="button" id="add-class-option">새 반 추가</button>
-        <p>추가한 반은 학생이나 교사에게 배정해 저장하면 유지됩니다.</p>
-        <div id="teacher-list"></div>
+        <div id="teacher-list" hidden></div>
         <p role="alert" id="account-error"></p>
+        <div class="account-tools">
+          <button id="invite-open" type="button">새 계정 초대</button>
+          <button type="button" id="add-class-option" hidden>새 반 추가</button>
+        </div>
       </details>
       <div class="card admin-only">
         <div class="card-title">학생 추가</div>
@@ -1003,17 +1005,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-3"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-3"></script>
-  <script type="module" src="scripts/students.js?v=20261228-3"></script>
-  <script type="module" src="scripts/records.js?v=20261228-3"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-3"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-3"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-3"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-3"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-3"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-3"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-3"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-4"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-4"></script>
+  <script type="module" src="scripts/students.js?v=20261228-4"></script>
+  <script type="module" src="scripts/records.js?v=20261228-4"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-4"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-4"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-4"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-4"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-4"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-4"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-4"></script>
 
 </body>
 </html>

@@ -79,18 +79,6 @@ body :is(select,input:not([type=checkbox]),textarea){border:1px solid #dfe5ee;bo
 #qr-camera,#qr-upload{flex:1;padding:8px 4px}
 #accounts summary{font-size:17px;letter-spacing:-.025em}
 #accounts h3{font-size:17px;margin:22px 0 5px}
-#accounts :is(#teacher-list,#account-list)>div{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;padding:17px 0;border-bottom:1px solid var(--border);font-size:15px;font-weight:620}
-#accounts :is(#teacher-list,#account-list) select{width:100%;font-size:14px;min-width:0;background:#f7f9fd}
-#accounts :is(#teacher-list,#account-list) button{width:100%;margin:0;border-radius:12px;background:#edf2ff}
-#accounts #account-list button:last-child{color:#b3424d;background:#fff2f3}
-#accounts #account-list button:disabled{color:#8390a5;background:#f2f4f7}
-#accounts #account-list select[aria-label="담당 반"]:not([hidden]){grid-column:1/-1}
-#accounts #teacher-list>div{grid-template-columns:1fr 1fr}
-#accounts #teacher-list select[aria-label="계정 권한"]{grid-column:1}
-#accounts #teacher-list button{grid-column:1/-1}
-#accounts #teacher-list>div>select:first-child{grid-column:2}
-#accounts #teacher-list>div>select:nth-child(2){grid-column:1}
-#accounts #teacher-list>div>button:last-child{grid-column:2}
 body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #record-tbody .early-mark{display:none}
 @media(max-width:768px){
@@ -216,13 +204,11 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 .recovery input{font-size:16px;padding:10px;border-radius:10px;border:1px solid #d6def0}
 .recovery input[readonly]{font-size:14px;font-family:monospace;letter-spacing:0}
 .recovery [role=status]:empty{display:none}
-#accounts #account-list button:last-child,#accounts #teacher-list>div>button:last-child{grid-column:1/-1;color:#40569f;background:#f1f4ff}
-#accounts #account-list button:nth-last-child(2){color:#b3424d;background:#fff2f3}
 #sun-result{padding:18px;background:var(--purple-bg);border-radius:16px;line-height:1.55;font-size:14px;overflow-wrap:anywhere}
 #sun-result strong{font-size:19px;color:var(--purple)}
 #sun-result p{margin:8px 0}
-#sun-toggle,#invite-open{width:100%}
-#invite-open{margin:12px 0}
+#sun-toggle{width:100%}
+
 #invite select{font-size:16px;border:1px solid #d6def0;border-radius:10px;padding:8px}
 #invite input{min-width:0;max-width:100%}
 
@@ -392,5 +378,30 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 
 #accounts [data-account-name][hidden],#accounts .staff-reset[hidden],#invite-share[hidden]{display:none!important}
 #account-search{width:100%;min-height:44px;font-size:16px;padding:10px 12px;border:1px solid #d6def0;border-radius:12px}
-#accounts [data-invite],#accounts .make-invite{grid-column:1/-1;width:100%}
-#accounts :is(#teacher-list,#account-list) button.make-invite:last-child{background:#304ffe;color:white;min-height:44px}
+
+.account-switch{display:flex;gap:4px;background:#eff2f8;border-radius:14px;padding:4px;margin:16px 0 10px}
+#accounts button{min-height:44px;border:0;border-radius:10px;font-size:14px;font-weight:650;margin:0;padding:0 10px;color:#3853bc;background:#edf2ff}
+#accounts .account-switch button{flex:1;background:transparent;color:var(--text-sub)}
+#accounts .account-switch [aria-pressed=true]{background:white;box-shadow:0 1px 5px #15244914;color:var(--purple)}
+#account-search{background:#f8f9fc}
+#account-matches:empty,#account-error:empty{display:none}
+#accounts [data-account-name]{display:grid;grid-template-columns:minmax(0,1fr) 66px 90px;gap:6px;align-items:center;border-bottom:1px solid var(--border);padding:7px 0}
+#accounts .account-name{font-size:16px;text-align:left;color:var(--dark);background:none;padding:0 0 0 4px;min-width:0;overflow-wrap:anywhere}
+#accounts .account-name:after{content:"";display:inline-block;width:5px;height:5px;transform:rotate(45deg);border:solid #92a0b7;border-width:0 1.5px 1.5px 0;margin:0 0 4px 8px}
+#accounts .account-name[aria-expanded=true]:after{transform:rotate(225deg);margin-bottom:1px}
+.account-kind,.account-action{text-align:center;color:var(--text-sub);font-size:13px;font-weight:550}
+#accounts .make-invite{width:100%;color:#2d4fdb;background:#edf2ff;padding:0 4px;white-space:nowrap}
+.account-options{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:#f7f9fc;border-radius:12px;margin-bottom:5px}
+.account-options small{grid-column:1/-1;color:var(--text-sub);font-size:13px}
+#accounts .account-options select{min-width:0;width:100%;font-size:14px;background:white;padding:0 8px}
+#accounts .account-options :is(button,select):last-child,#accounts .account-options select[aria-label="담당 반"]{grid-column:1/-1}
+#accounts .account-options button:disabled{opacity:.5}
+#accounts .account-options .unlink-account{color:#b3424d;background:#fff0f2}
+.account-tools{display:flex;gap:8px;margin-top:12px}
+#accounts .account-tools button{flex:1;background:#f5f7fa;color:#566582}
+@media(max-width:360px){
+ #accounts [data-account-name]{grid-template-columns:minmax(0,1fr) 56px 78px;gap:3px}
+ #accounts .account-name{font-size:15px}
+ .account-options{padding:8px;gap:6px}
+ #accounts .account-options button{padding:0 4px;font-size:13px}
+}

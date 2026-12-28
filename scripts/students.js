@@ -1,11 +1,11 @@
-import { addClassOption, kstToday } from "./utils.js?v=20261228-3";
+import { addClassOption, kstToday } from "./utils.js?v=20261228-4";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
  */
 
-import { db } from "./firebase.js?v=20261228-3";
-import { logChange } from "./history.js?v=20261228-3";
+import { db } from "./firebase.js?v=20261228-4";
+import { logChange } from "./history.js?v=20261228-4";
 import {
   collection,
   doc,
@@ -18,7 +18,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-3";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-4";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];

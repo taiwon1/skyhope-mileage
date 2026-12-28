@@ -4,17 +4,17 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-3";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-3";
-import { init } from "./app.js?v=20261228-3";
-import { renderStats } from "./student-stats.js?v=20261228-3";
-import { setupStation } from "./station.js?v=20261228-3";
-import { setupIllustrations } from "./illustration.js?v=20261228-3";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-3";
-import { initYears } from "./history.js?v=20261228-3";
-import { watchSettings } from "./settings.js?v=20261228-3";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-3";
-import { configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-3";
+import { db } from "./firebase.js?v=20261228-4";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-4";
+import { init } from "./app.js?v=20261228-4";
+import { renderStats } from "./student-stats.js?v=20261228-4";
+import { setupStation } from "./station.js?v=20261228-4";
+import { setupIllustrations } from "./illustration.js?v=20261228-4";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-4";
+import { initYears } from "./history.js?v=20261228-4";
+import { watchSettings } from "./settings.js?v=20261228-4";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-4";
+import { configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-4";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -364,25 +364,76 @@ function roleSelect(role) {
 }
 
 const invitedAccounts=new Map();
+let staffView=false;
+let expandedUid=null;
 function filterAccounts(){
   const term=byId("account-search").value.trim().toLowerCase();
+  const list=byId(staffView?"teacher-list":"account-list");
   let count=0;
-  for(const row of byId("accounts").querySelectorAll("[data-account-name]")){
+  for(const row of list.querySelectorAll("[data-account-name]")){
     const login=invitedAccounts.get(row.dataset.uid)?.login || "";
     row.hidden=!!term && ![row.dataset.accountName,login].some(v=>v.toLowerCase().includes(term));
     if(!row.hidden)count++;
   }
-  byId("account-matches").textContent=term?"검색 결과 "+count+"명":"";
+  byId("account-matches").textContent=term && !count?"검색 결과가 없습니다.":"";
+}
+function switchAccounts(staff){
+  staffView=staff;
+  byId("account-list").hidden=staff;
+  byId("teacher-list").hidden=!staff;
+  byId("add-class-option").hidden=!staff;
+  byId("show-students").setAttribute("aria-pressed",String(!staff));
+  byId("show-staff").setAttribute("aria-pressed",String(staff));
+  byId("account-search").value="";
+  byId("account-error").textContent="";
+  toggleAccount(null);
+  filterAccounts();
+}
+function toggleAccount(uid){
+  expandedUid=uid;
+  for(const row of byId("accounts").querySelectorAll("[data-account-name]")){
+    const open=row.dataset.uid===uid;
+    row.querySelector(".account-options").hidden=!open;
+    row.querySelector(".account-name").setAttribute("aria-expanded",String(open));
+  }
+}
+function accountRow(uid,name,kind){
+  const row=element("div","");
+  row.dataset.uid=uid;
+  row.dataset.accountName=name||"";
+  const button=element("button",name||"이름 미등록");
+  button.type="button";
+  button.className="account-name";
+  button.setAttribute("aria-expanded",String(uid===expandedUid));
+  button.onclick=()=>toggleAccount(expandedUid===uid?null:uid);
+  const badge=element("span",kind);
+  badge.className="account-kind";
+  const slot=element("span","");
+  slot.className="account-action";
+  const options=element("div","");
+  options.className="account-options";
+  options.hidden=uid!==expandedUid;
+  const info=element("small","");
+  options.append(info);
+  row.append(button,badge,slot,options);
+  return {row,options,slot};
+}
+function renderInvite(row,account,role){
+  const uid=row.dataset.uid,slot=row.querySelector(".account-action");
+  row.querySelector("small").textContent=account?.login?"아이디 "+account.login:"확인 번호 "+uid.slice(-6);
+  slot.replaceChildren();
+  if(account?.invited && role) slot.append(inviteButton(uid,account.login,account.name,role));
+  else if(account?.login && role)slot.textContent="설정 완료";
 }
 function updateStaffInvites(){
-  for(const slot of byId("teacher-list").querySelectorAll("[data-invite]")){
-    const account=invitedAccounts.get(slot.dataset.invite);
-    const duty=slot.parentElement.querySelector('[aria-label="교사 구분"]');
-    if (duty && !duty.dataset.edited) duty.value=!duty.dataset.assigned?"general":account?.duty==="assistant"?"assistant":"lead";
-    slot.parentElement.querySelector(".staff-reset").hidden=!!account?.invited;
-    slot.replaceChildren();
-    if(account?.invited) slot.append(inviteButton(slot.dataset.invite,account.login,account.name,slot.dataset.role));
-    else if(account?.login)slot.textContent="아이디 "+account.login;
+  for(const row of byId("teacher-list").querySelectorAll("[data-uid]")){
+    const account=invitedAccounts.get(row.dataset.uid);
+    const duty=row.querySelector('[aria-label="교사 구분"]');
+    const value=!duty.dataset.assigned?"general":account?.duty==="assistant"?"assistant":"lead";
+    if(!duty.dataset.edited) duty.value=value;
+    row.querySelector(".account-kind").textContent=row.dataset.role==="manager"?"교역자":duty.querySelector('[value="'+value+'"]').text;
+    row.querySelector(".staff-reset").hidden=!!account?.invited;
+    renderInvite(row,account,row.dataset.role);
   }
 }
 function watchTeachers() {
@@ -393,13 +444,12 @@ function watchTeachers() {
   onSnapshot(collection(db, "staff"), snapshot => {
     const list = byId("teacher-list");
     list.replaceChildren();
-    for (const item of snapshot.docs) {
+    for (const item of [...snapshot.docs].sort((a,b)=>(a.data().name||"").localeCompare(b.data().name||"","ko"))) {
       const { role, name, teacher = "" } = item.data();
       if (!["teacher","manager"].includes(role)) continue;
       const label = roleNames[role]+" · "+ (name || "이름 미등록") + " · " + item.id.slice(-6);
-      const row = element("div", label);
-      row.dataset.uid=item.id;
-      row.dataset.accountName=name||"";
+      const {row,options}=accountRow(item.id,name,roleNames[role]);
+      row.dataset.role=role;
       const select = classSelect(teacher);
       const level=roleSelect(role);
       const duty=element("select","");
@@ -419,7 +469,7 @@ function watchTeachers() {
         if(duty.value==="general") select.value="";
       };
       level.onchange();
-      row.append(level,duty,select);
+      options.append(level,duty,select);
       for (const action of ["변경 저장"]) {
         const button = element("button", action);
         button.onclick = async () => {
@@ -457,15 +507,11 @@ function watchTeachers() {
           } catch (error) { byId("account-error").textContent = error.message; }
           finally { button.disabled = false; }
         };
-        row.append(button);
+        options.append(button);
       }
       const reset=resetButton(item.id,name,role,label);
       reset.classList.add("staff-reset");
-      row.append(reset);
-      const slot=element("span","");
-      slot.dataset.invite=item.id;
-      slot.dataset.role=role;
-      row.append(slot);
+      options.append(reset);
       list.append(row);
     }
     updateStaffInvites();
@@ -475,6 +521,8 @@ function watchTeachers() {
 }
 
 function watchRequests() {
+  byId("show-students").onclick=()=>switchAccounts(false);
+  byId("show-staff").onclick=()=>switchAccounts(true);
   byId("account-search").oninput=filterAccounts;
   watchTeachers();
   onSnapshot(collection(db, "accounts"), snapshot => {
@@ -486,24 +534,23 @@ function watchRequests() {
     const pending = snapshot.docs.filter(item => item.data().status === "pending").length;
     byId("pending-count").hidden = pending === 0;
     byId("pending-count").textContent = pending + "건";
-    byId("accounts").querySelector("summary").textContent = "계정 관리 · 승인 대기 " + pending + "명";
-    const items = snapshot.docs.filter(item=>["approved","pending"].includes(item.data().status)).sort((a,b) => Number(b.data().status === "pending") - Number(a.data().status === "pending"));
+    byId("accounts").querySelector("summary").textContent = pending?"계정 관리 · 승인 대기 " + pending + "명":"계정 관리";
+    const items = snapshot.docs.filter(item=>["approved","pending"].includes(item.data().status)).sort((a,b) => Number(b.data().status === "pending") - Number(a.data().status === "pending") || (a.data().name||"").localeCompare(b.data().name||"","ko"));
     filterAccounts();
     if (!items.length) list.append(element("p", "연결된 계정과 대기 중인 요청이 없습니다."));
     const linked = new Map(items.filter(item => item.data().status === "approved").map(item => [item.data().name, item]));
     for (const item of items) {
       const { name, status, kind } = item.data();
       const label = (status==="pending" ? "대기 · " : "학생 · ") + name + " · " + item.id.slice(-6);
-      const row = element("div", label);
-      row.dataset.uid=item.id;
-      row.dataset.accountName=name||"";
+      const {row,options}=accountRow(item.id,name,status==="pending"?"승인 대기":"학생");
       const select=classSelect(),level=roleSelect("student");
       select.hidden=true;
-      row.append(level,select);
+      options.append(level,select);
       const previous = status === "pending" && linked.get(name);
       const actions = status === "pending" ? [previous ? "계정 교체" : "승인", "거절"] : ["권한 변경","연결 해제"];
       for (const action of actions) {
         const button = element("button", action);
+        if(action==="연결 해제" || action==="거절") button.className="unlink-account";
         if (action===actions[0]) {
           level.onchange=()=>{
             select.hidden=level.value==="student";
@@ -560,11 +607,10 @@ function watchRequests() {
           } catch (error) { byId("account-error").textContent = error.message; }
           finally { button.disabled = false; }
         };
-        row.append(button);
+        options.append(button);
       }
-      if(!item.data().invited) row.append(resetButton(item.id,name,status,label));
-      if(item.data().invited && status==="approved") row.append(inviteButton(item.id,item.data().login,name,"student"));
-      else if(item.data().login)row.append(element("span","아이디 "+item.data().login));
+      if(!item.data().invited) options.append(resetButton(item.id,name,status,label));
+      renderInvite(row,item.data(),status==="approved"?"student":null);
       list.append(row);
     }
     filterAccounts();
