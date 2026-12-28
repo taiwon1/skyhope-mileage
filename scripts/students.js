@@ -1,11 +1,11 @@
-import { addClassOption, kstToday } from "./utils.js?v=20261228-5";
+import { addClassOption, kstToday } from "./utils.js?v=20261228-6";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
  */
 
-import { db } from "./firebase.js?v=20261228-5";
-import { logChange } from "./history.js?v=20261228-5";
+import { db } from "./firebase.js?v=20261228-6";
+import { logChange } from "./history.js?v=20261228-6";
 import {
   collection,
   doc,
@@ -18,7 +18,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-5";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-6";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];
@@ -80,7 +80,7 @@ async function add() {
     const invite=document.getElementById("invite-added");
     invite.hidden=false;
     invite.textContent=name+" 계정 초대";
-    invite.onclick=async()=>{const {inviteNew}=await import("./recovery.js?v=20261228-5");inviteNew(name);};
+    invite.onclick=async()=>{const {inviteNew}=await import("./recovery.js?v=20261228-6");inviteNew(name);};
     invite.dataset.name=name;
   } catch (e) {
     showAlert("student", "저장 실패: " + e.message, "error");

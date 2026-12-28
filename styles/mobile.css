@@ -272,6 +272,21 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
     box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:44px
   }
   .filter-group:has(>.month-input){grid-column:1/-1}
+  /* Keep the native picker inside its grid cell, including empty iOS fields. */
+  main :is(.form-group,.filter-group):has(>input:is([type=date],[type=month])){
+    min-inline-size:0
+  }
+  main :is(.form-group,.filter-group,.month-bar)>input:is([type=date],[type=month]){
+    box-sizing:border-box;min-inline-size:0;max-inline-size:100%;padding-inline:6px
+  }
+  @supports (-webkit-touch-callout:none){
+    main :is(.form-group,.filter-group,.month-bar)>input:is([type=date],[type=month]){
+      -webkit-appearance:none;appearance:none;padding:0;text-align:center;line-height:normal
+    }
+    main input:is([type=date],[type=month])::-webkit-date-and-time-value{
+      margin:0;display:flex;align-items:center;justify-content:center;height:100%
+    }
+  }
   #tab-record .form-group:has(#in-date){max-width:none!important;flex-basis:100%}
   #tab-record .student-select-section{padding:0;background:none}
   #tab-record .student-select-header{gap:8px}
@@ -386,7 +401,7 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #account-search{background:#f8f9fc}
 #account-matches:empty,#account-error:empty{display:none}
 #accounts [data-account-name]{display:grid;grid-template-columns:minmax(0,1fr) 66px 90px;gap:6px;align-items:center;border-bottom:1px solid var(--border);padding:7px 0}
-#accounts .account-name{font-size:16px;text-align:left;color:var(--dark);background:none;padding:0 0 0 4px;min-width:0;overflow-wrap:anywhere}
+#accounts .account-name{font-size:16px;text-align:left;color:var(--dark);background:none;padding:0 0 0 4px;min-width:0;width:100%;justify-self:start;overflow-wrap:anywhere}
 .account-kind,.account-action{text-align:center;color:var(--text-sub);font-size:13px;font-weight:550}
 #accounts .make-invite{width:100%;color:#2d4fdb;background:#edf2ff;padding:0 4px;white-space:nowrap}
 .account-options{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:#f7f9fc;border-radius:12px;margin-bottom:5px}

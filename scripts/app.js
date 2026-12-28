@@ -1,17 +1,17 @@
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-5";
-import { mayView } from "./settings.js?v=20261228-5";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-5";
-import { studentList } from "./students.js?v=20261228-5";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-6";
+import { mayView } from "./settings.js?v=20261228-6";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-6";
+import { studentList } from "./students.js?v=20261228-6";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261228-5";
-import { startListener as startRecords  } from "./records.js?v=20261228-5";
-import { startListener as startStudents } from "./students.js?v=20261228-5";
-import { startListener as startNotices  } from "./notice.js?v=20261228-5";
-export { showAlert } from "./utils.js?v=20261228-5";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261228-6";
+import { startListener as startRecords  } from "./records.js?v=20261228-6";
+import { startListener as startStudents } from "./students.js?v=20261228-6";
+import { startListener as startNotices  } from "./notice.js?v=20261228-6";
+export { showAlert } from "./utils.js?v=20261228-6";
 
 // ── 탭 전환 ──────────────────────────────────────────────
 function showTab(id) {

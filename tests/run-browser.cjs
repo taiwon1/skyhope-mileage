@@ -196,7 +196,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-5');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-6');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -871,13 +871,54 @@ test('주일 요약 표시, 최고관리자 초대 링크와 첫 비밀번호',a
   await page.waitForSelector('#redeem-password',{state:'hidden'});
   assert.equal(await page.isVisible('main'),false);
 });
+test('모바일 날짜와 기간 입력 폭 및 학생·교직원 이름 정렬',async()=>{
+  await role('admin');
+  await page.evaluate(()=>{
+    window.__db.replace('accounts',{pupil:{status:'approved',name:'가학생',login:'student1',invited:true}});
+    window.__db.replace('staff',{'test-admin':{role:'admin'},teacher:{name:'가교사',role:'teacher',teacher:'가반'}});
+  });
+  for(const width of [320,375,393,430,768]){
+    await page.setViewportSize({width,height:852});
+    for(const [section,id] of [['newcomer','nc-week1'],['record','in-date'],['record','rec-filter-month'],['notice','newcomer-date'],['summary','sel-month'],['ranking','rank-month']]){
+      await tab(section);
+      if(section==='notice')await page.evaluate(()=>window.notice.switchInputTab('newface'));
+      const valid=await page.locator('#'+id).evaluate(input=>{
+        const original=input.value;
+        const parent=input.parentElement.getBoundingClientRect();
+        const fits=['',input.type==='month'?'2026-12':'2026-12-27'].every(value=>{
+          input.value=value;
+          const rect=input.getBoundingClientRect();
+          return rect.width>0 && rect.left>=parent.left-1 && rect.right<=parent.right+1 &&
+            rect.right<=innerWidth && (input.id==='rank-month'||Math.abs(rect.width-parent.width)<=1);
+        });
+        input.value=original;
+        return fits;
+      });
+      assert.ok(valid,width+'px '+id);
+    }
+    await tab('students');
+    await page.evaluate(()=>document.querySelector('#accounts').open=true);
+    const positions=[];
+    for(const [toggle,list] of [['students','account-list'],['staff','teacher-list']]){
+      await page.click('#show-'+toggle);
+      const row=page.locator('#'+list+' .account-name').first();
+      positions.push(await row.evaluate(button=>{
+        const range=document.createRange();
+        range.selectNodeContents(button.firstChild);
+        return range.getBoundingClientRect().left-button.parentElement.getBoundingClientRect().left;
+      }));
+    }
+    assert.ok(positions[0]<=6 && Math.abs(positions[0]-positions[1])<=1,width+'px '+positions);
+  }
+});
 (async()=>{
  const server=http.createServer((req,res)=>{const file=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return}try{res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');let body=fs.readFileSync(file);res.end(body)}catch{res.writeHead(404).end()}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
  let browser;let failed=0;const errors=[];
  try {
-  browser=await playwright.chromium.launch({headless:true,channel:process.env.TEST_BROWSER_CHANNEL||'msedge'});
-  const context=await browser.newContext({timezoneId:'Asia/Seoul'});
+  const mobileWebkit=process.env.TEST_BROWSER_CHANNEL==='webkit';
+  browser=mobileWebkit?await playwright.webkit.launch():await playwright.chromium.launch({headless:true,channel:process.env.TEST_BROWSER_CHANNEL||'msedge'});
+  const context=await browser.newContext({timezoneId:'Asia/Seoul',isMobile:mobileWebkit,hasTouch:mobileWebkit});
   context.setDefaultTimeout(5000);
   await context.route('**/firebase-functions.js',route=>route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'functions-mock.js'),'utf8')}));
   await context.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base))return route.continue();if(url.includes("firebase-functions.js"))return route.fallback();if(url.includes('firebase-firestore.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'firestore-mock.js'),'utf8')});if(url.includes('firebase-auth.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(__dirname,'auth-mock.js'),'utf8')});if(url.includes('firebase-app.js'))return route.fulfill({contentType:'application/javascript',body:'export const initializeApp=()=>({});'});return route.abort()});
@@ -885,6 +926,7 @@ test('주일 요약 표시, 최고관리자 초대 링크와 첫 비밀번호',a
   page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.clock.install({time:new Date('2026-09-14T03:00:00Z')});
   await page.goto(base+'/index.html');await page.waitForFunction(()=>window.__db&&window.__testAuth);await page.waitForTimeout(1400);
+  if(process.env.DATE_LAYOUT_ONLY) cases.splice(0,cases.length-1);
   for(const c of cases){try{await c.fn();console.log('PASS '+c.name)}catch(e){failed++;console.log('FAIL '+c.name+'\n  '+e.message)}finally{await page.evaluate(()=>document.querySelectorAll('#stamp-modal,#grad-modal,#edit-modal,#profile-modal,#login-modal,#att-modal').forEach(e=>e.classList.remove('show')))}}
   if(errors.length){failed++;console.log('PAGE ERRORS '+JSON.stringify(errors))}
   if(process.env.TEST_ARTIFACT_DIR){fs.mkdirSync(process.env.TEST_ARTIFACT_DIR,{recursive:true});const p=await context.newPage();await p.clock.install({time:new Date('2026-09-14T03:00:00Z')});await p.goto(base+'/index.html');await p.waitForTimeout(1500);await p.setViewportSize({width:390,height:850});for(const t of ['newcomer','attend']){await p.evaluate(t=>window.app.showTab(t),t);await p.screenshot({path:path.join(process.env.TEST_ARTIFACT_DIR,t+'-verified.png'),fullPage:true})}await p.close()}

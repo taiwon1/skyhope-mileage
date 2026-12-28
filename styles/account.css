@@ -101,7 +101,6 @@ body[data-view="login"] {
 #my-list span { grid-area: 1 / 2; font-weight: 600; }
 #my-list strong { grid-area: 1 / 3 / 3; color: var(--purple); font-size: 16px; }
 #accounts summary { cursor: pointer; font-weight: 700; }
-#account-list button:first-child { margin-left: auto; }
 #account-list button { flex-shrink: 0; }
 header { background: white; color: var(--dark); box-shadow: none; border-bottom: 1px solid var(--border); }
 header .header-refresh { font-size: 23px; }

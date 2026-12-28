@@ -1,12 +1,12 @@
-import { kstToday } from "./utils.js?v=20261228-5";
-import { mayView } from "./settings.js?v=20261228-5";
+import { kstToday } from "./utils.js?v=20261228-6";
+import { mayView } from "./settings.js?v=20261228-6";
 /**
  * ranking.js
  * 마일리지 랭킹 — 기본: 전체 누적 / 선택: 월별
  */
 
-import { recordList } from "./records.js?v=20261228-5";
-import { studentList } from "./students.js?v=20261228-5";
+import { recordList } from "./records.js?v=20261228-6";
+import { studentList } from "./students.js?v=20261228-6";
 
 const MEDAL_CLASS = ["top1", "top2", "top3"];
 
