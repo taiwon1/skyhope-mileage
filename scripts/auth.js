@@ -4,17 +4,18 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-4";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-4";
-import { init } from "./app.js?v=20261228-4";
-import { renderStats } from "./student-stats.js?v=20261228-4";
-import { setupStation } from "./station.js?v=20261228-4";
-import { setupIllustrations } from "./illustration.js?v=20261228-4";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-4";
-import { initYears } from "./history.js?v=20261228-4";
-import { watchSettings } from "./settings.js?v=20261228-4";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-4";
-import { configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-4";
+import { db } from "./firebase.js?v=20261228-5";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-5";
+import { init } from "./app.js?v=20261228-5";
+import { renderStats } from "./student-stats.js?v=20261228-5";
+import { setupStation } from "./station.js?v=20261228-5";
+import { setupIllustrations } from "./illustration.js?v=20261228-5";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-5";
+import { initYears } from "./history.js?v=20261228-5";
+import { watchSettings } from "./settings.js?v=20261228-5";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-5";
+import { studentList } from "./students.js?v=20261228-5";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-5";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -368,23 +369,27 @@ let staffView=false;
 let expandedUid=null;
 function filterAccounts(){
   const term=byId("account-search").value.trim().toLowerCase();
-  const list=byId(staffView?"teacher-list":"account-list");
+  const state=byId("invite-filter").value;
   let count=0;
-  for(const row of list.querySelectorAll("[data-account-name]")){
+  for(const row of byId("accounts").querySelectorAll("[data-account-name]")){
     const login=invitedAccounts.get(row.dataset.uid)?.login || "";
-    row.hidden=!!term && ![row.dataset.accountName,login].some(v=>v.toLowerCase().includes(term));
-    if(!row.hidden)count++;
+    row.hidden=!!(state && row.dataset.state!==state) || (!!term && ![row.dataset.accountName,login].some(v=>v.toLowerCase().includes(term)));
+    if(!row.hidden && !!row.closest("#teacher-list")===staffView)count++;
   }
-  byId("account-matches").textContent=term && !count?"검색 결과가 없습니다.":"";
+  byId("account-matches").textContent=(term||state) && !count?"검색 결과가 없습니다.":"";
 }
 function switchAccounts(staff){
   staffView=staff;
   byId("account-list").hidden=staff;
+  byId("unlinked-list").hidden=staff;
   byId("teacher-list").hidden=!staff;
-  byId("add-class-option").hidden=!staff;
+  byId("add-pupil").hidden=staff;
+  byId("invite-open").textContent=staff?"교직원 초대":"학생 계정 초대";
   byId("show-students").setAttribute("aria-pressed",String(!staff));
   byId("show-staff").setAttribute("aria-pressed",String(staff));
   byId("account-search").value="";
+  byId("invite-filter").value="";
+  for(const option of byId("invite-filter").options)option.hidden=staff && ["pending","missing"].includes(option.value);
   byId("account-error").textContent="";
   toggleAccount(null);
   filterAccounts();
@@ -404,6 +409,9 @@ function accountRow(uid,name,kind){
   const button=element("button",name||"이름 미등록");
   button.type="button";
   button.className="account-name";
+  const status=element("span","");
+  status.className="invitation-state";
+  button.append(status);
   button.setAttribute("aria-expanded",String(uid===expandedUid));
   button.onclick=()=>toggleAccount(expandedUid===uid?null:uid);
   const badge=element("span",kind);
@@ -418,12 +426,82 @@ function accountRow(uid,name,kind){
   row.append(button,badge,slot,options);
   return {row,options,slot};
 }
+function remaining(ms){
+  if(ms>=86400000)return Math.floor(ms/86400000)+"일 남음";
+  if(ms>=3600000)return Math.ceil(ms/3600000)+"시간 남음";
+  return Math.ceil(ms/60000)+"분 남음";
+}
 function renderInvite(row,account,role){
   const uid=row.dataset.uid,slot=row.querySelector(".account-action");
-  row.querySelector("small").textContent=account?.login?"아이디 "+account.login:"확인 번호 "+uid.slice(-6);
+  const info=row.querySelector("small"),status=row.querySelector(".invitation-state");
+  info.textContent=account?.login?"아이디 "+account.login:"확인 번호 "+uid.slice(-6);
+  row.querySelector(".cancel-invite")?.remove();
   slot.replaceChildren();
-  if(account?.invited && role) slot.append(inviteButton(uid,account.login,account.name,role));
-  else if(account?.login && role)slot.textContent="설정 완료";
+  status.textContent="";
+  row.dataset.state=role?"done":"pending";
+  if(!role)return;
+  if(!account?.invited){
+    if(account?.login)slot.textContent="설정 완료";
+    return;
+  }
+  const expiry=account.inviteExpiresAt;
+  const left=expiry-Date.now();
+  const changed=account.inviteRole && account.inviteRole!==role;
+  const active=left>0 && !changed;
+  row.dataset.state=active?"active":expiry==null?"none":"expired";
+  status.textContent=active?"발급 · "+remaining(left):expiry==null?"미발급":!expiry?"회수됨":changed?"권한 변경":"기간 만료";
+  slot.append(inviteButton(uid,account.login,account.name,role,expiry!=null));
+  if(expiry>0){
+    info.textContent+=" · "+new Intl.DateTimeFormat("ko-KR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Seoul"}).format(expiry)+" 만료 (한국 시간)";
+  }
+  if(left>0){
+    const cancel=element("button","링크 회수");
+    cancel.className="cancel-invite";
+    cancel.onclick=async()=>{
+      if(!confirm(account.name+"님의 현재 초대 링크를 회수할까요?"))return;
+      cancel.disabled=true;
+      try{await cancelInvitation(uid,account,role);}
+      catch(e){alert(e.code==="functions/failed-precondition"?e.message:"회수하지 못했어요. 연결과 권한을 확인해주세요.");}
+      finally{cancel.disabled=false;}
+    };
+    info.after(cancel);
+  }
+}
+function refreshInvitations(){
+  if(!window.authState?.isAdmin || !byId("accounts").open)return;
+  for(const row of byId("accounts").querySelectorAll('[data-state="active"]')){
+    const account=invitedAccounts.get(row.dataset.uid);
+    if(!account)continue;
+    const left=account.inviteExpiresAt-Date.now();
+    if(left<=0)renderInvite(row,account,row.dataset.role||"student");
+    else row.querySelector(".invitation-state").textContent="발급 · "+remaining(left);
+  }
+  filterAccounts();
+}
+function editStudentButton(name){
+  const button=element("button","학생 정보 수정");
+  button.className="edit-pupil";
+  button.onclick=()=>window.students.openEditModal(name);
+  return button;
+}
+function renderUnlinked(){
+  const list=byId("unlinked-list");
+  list.replaceChildren();
+  const waiting=new Set([...invitedAccounts.values()].filter(a=>["pending","approved"].includes(a.status)).map(a=>a.name));
+  for(const student of studentList){
+    if(student.accountUid || waiting.has(student.name))continue;
+    const {row,options,slot}=accountRow("missing:"+student.name,student.name,"학생");
+    row.dataset.state="missing";
+    row.querySelector(".invitation-state").textContent="계정 없음";
+    row.querySelector("small").textContent=[student.grade,student.teacher].filter(Boolean).join(" · ");
+    options.append(editStudentButton(student.name));
+    const create=element("button","계정 초대");
+    create.className="make-invite";
+    create.onclick=()=>inviteNew(student.name);
+    slot.append(create);
+    list.append(row);
+  }
+  filterAccounts();
 }
 function updateStaffInvites(){
   for(const row of byId("teacher-list").querySelectorAll("[data-uid]")){
@@ -477,7 +555,7 @@ function watchTeachers() {
           const revoke = target==="student";
           const next = select.value;
           const previousDuty=invitedAccounts.get(item.id)?.duty || "lead";
-          const nextDuty=target==="teacher" && duty.value==="assistant"?"assistant":"lead";
+          const nextDuty=invitedAccounts.has(item.id) && target==="teacher"?duty.value:"lead";
           if(target==="teacher" && duty.value!=="general" && !next) {
             byId("account-error").textContent="담임 또는 보조교사의 담당 반을 선택하세요.";
             return;
@@ -524,6 +602,12 @@ function watchRequests() {
   byId("show-students").onclick=()=>switchAccounts(false);
   byId("show-staff").onclick=()=>switchAccounts(true);
   byId("account-search").oninput=filterAccounts;
+  byId("invite-filter").onchange=filterAccounts;
+  byId("add-pupil").onclick=()=>{byId("in-student").scrollIntoView({block:"center"});byId("in-student").focus();};
+  window.addEventListener("students-updated",renderUnlinked);
+  byId("accounts").addEventListener("toggle",refreshInvitations);
+  document.addEventListener("visibilitychange",refreshInvitations);
+  setInterval(refreshInvitations,60000);
   watchTeachers();
   onSnapshot(collection(db, "accounts"), snapshot => {
     invitedAccounts.clear();
@@ -537,7 +621,7 @@ function watchRequests() {
     byId("accounts").querySelector("summary").textContent = pending?"계정 관리 · 승인 대기 " + pending + "명":"계정 관리";
     const items = snapshot.docs.filter(item=>["approved","pending"].includes(item.data().status)).sort((a,b) => Number(b.data().status === "pending") - Number(a.data().status === "pending") || (a.data().name||"").localeCompare(b.data().name||"","ko"));
     filterAccounts();
-    if (!items.length) list.append(element("p", "연결된 계정과 대기 중인 요청이 없습니다."));
+    renderUnlinked();
     const linked = new Map(items.filter(item => item.data().status === "approved").map(item => [item.data().name, item]));
     for (const item of items) {
       const { name, status, kind } = item.data();
@@ -545,6 +629,7 @@ function watchRequests() {
       const {row,options}=accountRow(item.id,name,status==="pending"?"승인 대기":"학생");
       const select=classSelect(),level=roleSelect("student");
       select.hidden=true;
+      if(status==="approved")options.append(editStudentButton(name));
       options.append(level,select);
       const previous = status === "pending" && linked.get(name);
       const actions = status === "pending" ? [previous ? "계정 교체" : "승인", "거절"] : ["권한 변경","연결 해제"];

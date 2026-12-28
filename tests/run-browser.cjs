@@ -170,7 +170,14 @@ test('수동 새친구 전도 지급 차단',async()=>{await role('teacher');awa
 test('학생 수정, 신규 등록, 중복 등록, 삭제',async()=>{await role('admin');await tab('students');await page.locator('#student-list .student-chip').filter({hasText:'가학생'}).click();
   await page.click('#profile-modal .profile-edit');
   await page.waitForSelector('#edit-modal[open]');
-  assert.equal(await page.inputValue('#edit-student-name'),'가학생');await fill({'edit-grade':'3학년'});await page.evaluate(()=>window.students.saveEdit());assert.equal((await state('students'))['가학생'].grade,'3학년');await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});await page.evaluate(()=>window.students.add());assert.ok((await state('students'))['다학생']);await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});const before=await writes();await page.evaluate(()=>window.students.add());assert.equal(await writes(),before);await page.locator('#student-list .student-chip').filter({hasText:'다학생'}).click();
+  assert.equal(await page.inputValue('#edit-student-name'),'가학생');await fill({'edit-grade':'3학년','edit-attendance-label':'absent'});await page.evaluate(()=>window.students.saveEdit());
+  assert.equal((await state('students'))['가학생'].attendanceLabel,'absent');
+  assert.equal((await state('students'))['가학생'].grade,'3학년');await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});await page.evaluate(()=>window.students.add());assert.ok((await state('students'))['다학생']);
+  await page.click('#invite-added');
+  await page.waitForSelector('#invite[open]');
+  assert.equal(await page.inputValue('#invite-student'),'다학생');
+  await page.click('#invite .recovery-close');
+  await fill({'in-student':'다학생','in-gender':'남','in-grade':'1학년','in-teacher':'박태원T'});const before=await writes();await page.evaluate(()=>window.students.add());assert.equal(await writes(),before);await page.locator('#student-list .student-chip').filter({hasText:'다학생'}).click();
   await page.click('.profile-edit');
   await page.click('#edit-delete');
   await page.waitForSelector('#edit-modal',{state:'hidden'});assert.equal((await state('students'))['다학생'],undefined)});
@@ -189,7 +196,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-4');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-5');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -776,21 +783,35 @@ test('모바일 계정 목록 분리 및 교직원 구분, 상세 접기',async(
   await role('admin');
   await page.evaluate(()=>{
     window.__db.replace('staff',{'test-admin':{role:'admin'},helper:{name:'김보조',role:'teacher',teacher:'나래반'},lead:{name:'이담임',role:'teacher',teacher:'나래반'},minister:{name:'강교역',role:'manager'},general:{name:'문교사',role:'teacher'}});
-    window.__db.replace('accounts',Object.fromEntries(['helper','lead','minister','general'].map(id=>[id,{status:'staff',name:window.__db.state.staff[id].name,login:id,duty:id==='helper'?'assistant':'lead',invited:id!=='general'}])));
+    window.__db.replace('accounts',Object.fromEntries(['helper','lead','minister','general'].map(id=>[id,{status:'staff',name:window.__db.state.staff[id].name,login:id,inviteExpiresAt:id==='lead'?Date.now()-1000:id==='helper'?Date.now()+86400000*9+3600000:undefined,duty:id==='helper'?'assistant':'lead',invited:id!=='general'}])));
   });
   await page.click('#quick-accounts');
   await page.click('#show-staff');
   const list=page.locator('#teacher-list');
   assert.deepEqual(await list.locator('.account-kind').allTextContents(),['교역자','보조교사','일반교사','담임교사']);
   assert.equal(await list.locator('.make-invite:visible').count(),3);
+  assert.equal(await list.locator('[data-state=active]').count(),1);
+  assert.equal(await list.locator('[data-state=expired]').count(),1);
+  assert.equal(await list.locator('[data-state=none]').count(),1);
+  await page.selectOption('#invite-filter','active');
+  assert.equal(await list.locator('[data-uid]:visible').count(),1);
+  assert.match(await list.locator('[data-uid]:visible').innerText(),/일 남음/);
+  await page.selectOption('#invite-filter','');
+  await page.click('#invite-open');
+  await page.waitForSelector('#invite[open]');
+  assert.equal(await page.inputValue('#invite-role'),'teacher');
+  await page.selectOption('#invite-duty','assistant');
+  assert.equal(await page.isVisible('#invite-class'),true);
+  assert.equal(await page.locator('#invite-class').evaluate(x=>x.required),true);
+  await page.click('#invite .recovery-close');
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:844});
     assert.ok(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     if(process.env.ACCOUNT_PREVIEW) await page.locator('#accounts').screenshot({path:path.join(__dirname,'.runtime','accounts-'+width+'.png')});
-    await list.getByText('김보조',{exact:true}).click();
+    await list.locator('[data-uid=helper] .account-name').click();
     assert.equal(await list.locator('.account-options:visible').count(),1);
     assert.ok(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    await list.getByText('김보조',{exact:true}).click();
+    await list.locator('[data-uid=helper] .account-name').click();
   }
   await page.setViewportSize({width:390,height:844});
   await page.click('#show-students');
@@ -806,6 +827,12 @@ test('주일 요약 표시, 최고관리자 초대 링크와 첫 비밀번호',a
     Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedInvite=data}});
     window.__db.replace('accounts',{waiting:{name:'초대학생',login:'s2701',status:'approved',invited:true}});
   });
+  await page.selectOption('#invite-filter','missing');
+  await page.locator('#unlinked-list .make-invite').first().click();
+  await page.waitForSelector('#invite[open]');
+  assert.ok(await page.inputValue('#invite-student'));
+  await page.click('#invite .recovery-close');
+  await page.selectOption('#invite-filter','');
   await page.fill('#account-search','s2701');
   assert.equal(await page.isVisible('#teacher-list'),false);
   assert.equal(await page.isVisible('#account-list .account-options'),false);

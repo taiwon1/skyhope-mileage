@@ -1,3 +1,4 @@
+import {studentList} from "./students.js?v=20261228-5";
 import {getAuth, EmailAuthProvider, reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const byId=id=>document.getElementById(id);
@@ -121,31 +122,37 @@ export function redeemTemporary(email,temporary,login) {
 }
 
 const invite=byId("invite");
-function showInvite(existing){
+function showInvite(existing,defaultRole="student",reissue=false){
   if(!window.authState?.isAdmin)return;
   const form=invite.querySelector("form"),result=invite.querySelector("div");
   form.hidden=false;result.hidden=true;
   const role=byId("invite-role"),student=byId("invite-student"),name=byId("invite-name"),teacher=byId("invite-class"),login=byId("invite-login");
-  role.value=existing?.role||"student";
+  const duty=byId("invite-duty");
+  role.value=existing?.role||defaultRole;
+  duty.value="general";
   login.value=existing?.login||"";
   login.readOnly=!!existing;
-  invite.querySelector("h2").textContent=existing?existing.name+" · 링크 만들기":"계정 초대";
-  form.querySelector("[type=submit]").textContent=existing?"링크 만들기 (이전 링크 만료)":"계정 생성 및 링크 만들기";
+  invite.querySelector("h2").textContent=existing?existing.name+(reissue?" · 링크 재발급":" · 링크 만들기"):"계정 초대";
+  form.querySelector("[type=submit]").textContent=existing?(reissue?"새 링크 만들기 (이전 링크 만료)":"링크 만들기"):"계정 생성 및 링크 만들기";
   role.onchange=()=>{
     role.parentElement.hidden=!!existing;
     student.parentElement.hidden=!!existing || role.value!=="student";
     name.parentElement.hidden=!!existing || role.value==="student";
-    teacher.parentElement.hidden=!!existing || role.value!=="teacher";
+    duty.parentElement.hidden=!!existing || role.value!=="teacher";
+    teacher.parentElement.hidden=duty.parentElement.hidden || duty.value==="general";
+    teacher.required=!teacher.parentElement.hidden;
     student.required=!student.parentElement.hidden;
     name.required=!name.parentElement.hidden;
   };
+  duty.onchange=role.onchange;
   role.onchange();
   open(invite,async (_,status)=>{
     if (!window.authState?.isAdmin || !getAuth().currentUser) throw Error("로그인이 필요합니다.");
     const chosen=student.selectedOptions[0];
     const data=existing||{login:login.value,role:role.value,
       name:role.value==="student"?student.value:name.value.trim(),
-      teacher:role.value==="student"?chosen.dataset.teacher:role.value==="teacher"?teacher.value:""};
+      duty:duty.value,
+      teacher:role.value==="student"?chosen.dataset.teacher:role.value==="teacher" && duty.value!=="general"?teacher.value:""};
     const response=await call("issueInvitation",data);
     const link=new URL(location.hostname==="127.0.0.1" || location.hostname==="localhost"
       ? "https://taiwon1.github.io/skyhope-mileage/" : location.pathname,location.origin);
@@ -161,11 +168,16 @@ function showInvite(existing){
   });
 }
 export function initInvites(){
+  bindSharing();
   const teacher=byId("invite-class");
   teacher.innerHTML=byId("in-filter-teacher").innerHTML;
-  teacher.options[0].text="일반교사 (출석 조회만)";
-  byId("invite-open").onclick=async()=>{
-    const {studentList}=await import("./students.js?v=20261228-4");
+  teacher.options[0].text="담당 반 선택";
+  byId("invite-open").onclick=()=>inviteNew();
+}
+export function inviteNew(selected=""){
+    if (!window.authState?.isAdmin)return;
+    const defaultRole=!selected && byId("show-staff").getAttribute("aria-pressed")==="true"?"teacher":"student";
+    if(invite.open)return;
     const select=byId("invite-student");
     select.replaceChildren(new Option("학생 선택",""));
     for(const s of studentList.filter(s=>!s.accountUid)){
@@ -173,8 +185,11 @@ export function initInvites(){
       option.dataset.teacher=s.teacher||"";
       select.add(option);
     }
-    showInvite();
-  };
+    if(selected)select.value=selected;
+    if(selected && !select.value){alert("이미 연결되었거나 명단이 변경됐어요.");return;}
+    showInvite(null,defaultRole);
+}
+function bindSharing(){
   byId("invite-share").onclick=async()=>{
     const url=byId("invite-url").value,status=invite.querySelector("[role=status]");
     if(!window.authState?.isAdmin || !invite.open || !url)return;
@@ -191,13 +206,16 @@ export function initInvites(){
     catch{field.select();status.textContent="선택한 링크를 직접 복사해주세요."}
   };
 }
-export function inviteButton(uid,login,name,role){
+export function cancelInvitation(uid,account,role){
+  return call("issueInvitation",{uid,name:account.name,role,login:account.login,cancel:true,expires:account.inviteExpiresAt});
+}
+export function inviteButton(uid,login,name,role,reissue=false){
   const button=document.createElement("button");
-  button.textContent="링크 만들기";
-  button.setAttribute("aria-label",name+" 링크 만들기");
+  button.textContent=reissue?"재발급":"링크 만들기";
+  button.setAttribute("aria-label",name+" "+button.textContent);
   button.type="button";
   button.className="make-invite";
-  button.onclick=()=>showInvite({uid,login,name,role});
+  button.onclick=()=>showInvite({uid,login,name,role},role,reissue);
   return button;
 }
 export function openInvitation(){

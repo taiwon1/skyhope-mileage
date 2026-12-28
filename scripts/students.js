@@ -1,11 +1,11 @@
-import { addClassOption, kstToday } from "./utils.js?v=20261228-4";
+import { addClassOption, kstToday } from "./utils.js?v=20261228-5";
 /**
  * students.js
  * 학생 명단 CRUD + 정보 수정 (학년·담임)
  */
 
-import { db } from "./firebase.js?v=20261228-4";
-import { logChange } from "./history.js?v=20261228-4";
+import { db } from "./firebase.js?v=20261228-5";
+import { logChange } from "./history.js?v=20261228-5";
 import {
   collection,
   doc,
@@ -18,7 +18,7 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-4";
+import { showAlert, toLocalDate, validName, listenerError } from "./utils.js?v=20261228-5";
 
 /** 전체 학생 목록 (실시간) — [{ name, grade, teacher }] */
 export let studentList = [];
@@ -76,7 +76,12 @@ async function add() {
     document.getElementById("in-gender").value = "";
     document.getElementById("in-grade").value = "";
     document.getElementById("in-teacher").value = "";
-    showAlert("student", `${name} 학생이 추가되었습니다!`, "success");
+    showAlert("student", name+" 학생을 추가했어요.", "success");
+    const invite=document.getElementById("invite-added");
+    invite.hidden=false;
+    invite.textContent=name+" 계정 초대";
+    invite.onclick=async()=>{const {inviteNew}=await import("./recovery.js?v=20261228-5");inviteNew(name);};
+    invite.dataset.name=name;
   } catch (e) {
     showAlert("student", "저장 실패: " + e.message, "error");
   }
@@ -134,6 +139,7 @@ function openEditModal(name) {
   document.getElementById("edit-gender").value = stu.gender || "";
   document.getElementById("edit-grade").value = stu.grade || "";
   document.getElementById("edit-teacher").value = stu.teacher || "";
+  document.getElementById("edit-attendance-label").value=stu.attendanceLabel||"auto";
   document.getElementById("edit-error").style.display = "none";
   const modal=document.getElementById("edit-modal");
   const del=document.getElementById("edit-delete");
@@ -174,7 +180,8 @@ async function saveEdit() {
   document.getElementById("edit-error").style.display = "none";
 
   try {
-    await updateDoc(doc(db, "students", name), { gender, grade, teacher });
+    const attendanceLabel=document.getElementById("edit-attendance-label").value;
+    await updateDoc(doc(db, "students", name), { gender, grade, teacher, attendanceLabel });
     closeEditModal();
   } catch (e) {
     alert("수정 실패: " + e.message);
@@ -226,7 +233,13 @@ function render() {
         lastAttendMap[r.name] = r.date;
     });
 
-  const absent = s => !lastAttendMap[s.name] || lastAttendMap[s.name] < oneMonthAgoStr;
+  const absent = s => {
+    if(s.attendanceLabel==="absent")return true;
+    if(s.attendanceLabel==="active")return false;
+    if(lastAttendMap[s.name])return lastAttendMap[s.name]<oneMonthAgoStr;
+    const created=s.createdAt?.toMillis?.() ?? s.createdAt;
+    return !Number.isFinite(created) || created<oneMonthAgo.getTime();
+  };
   list.replaceChildren();
   for (const [teacher, students] of Object.entries(grouped)) {
     students.sort((a,b)=>Number(absent(a))-Number(absent(b)) || a.name.localeCompare(b.name,"ko"));
@@ -305,6 +318,8 @@ export function startListener() {
       .map((d) => d.data())
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
     new Set(studentList.map(s=>s.teacher)).forEach(addClassOption);
+    const invite=document.getElementById("invite-added");
+    if(invite && !studentList.some(s=>s.name===invite.dataset.name && !s.accountUid))invite.hidden=true;
     window.dispatchEvent(new Event("students-updated"));
     render();
     updateNameSelect();

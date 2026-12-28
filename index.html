@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-4" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-4">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-4">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-4">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-5" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-5">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-5">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-5">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -83,6 +83,7 @@
       <label>권한<select id="invite-role"><option value="student">학생</option><option value="teacher">교사</option><option value="manager">교역자</option></select></label>
       <label>등록 학생 · 현재 담임<select id="invite-student"></select></label>
       <label>교직원 이름<input id="invite-name" maxlength="40"></label>
+      <label>교사 구분<select id="invite-duty"><option value="general">일반교사</option><option value="lead">담임교사</option><option value="assistant">보조교사</option></select></label>
       <label>담당 반<select id="invite-class"></select></label>
       <label>로그인 아이디<input id="invite-login" pattern="[a-z0-9]{4,24}" required autocomplete="off" autocapitalize="none" placeholder="영문 소문자·숫자 4~24자"></label>
       <button type="submit" class="btn btn-primary">링크 만들기</button>
@@ -349,6 +350,14 @@
         <label for="edit-teacher">담임선생님</label>
         <select id="edit-teacher" style="width:100%">
           <option value="">선택</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:16px;text-align:left">
+        <label for="edit-attendance-label">명단의 장기 미출석 표시</label>
+        <select id="edit-attendance-label" style="width:100%">
+          <option value="auto">자동 (최근 한 달 기준)</option>
+          <option value="absent">장기 미출석으로 표시</option>
+          <option value="active">표시하지 않음</option>
         </select>
       </div>
       <div id="edit-error" style="color:#C62828;font-size:12px;margin-bottom:10px;display:none">
@@ -802,19 +811,29 @@
           <button type="button" id="show-students" aria-pressed="true">학생</button>
           <button type="button" id="show-staff" aria-pressed="false">교직원</button>
         </div>
-        <input id="account-search" type="search" aria-label="계정 검색" placeholder="이름 또는 아이디 검색" autocomplete="off">
-        <p id="account-matches" role="status"></p>
-        <div id="account-list"></div>
-        <div id="teacher-list" hidden></div>
-        <p role="alert" id="account-error"></p>
-        <div class="account-tools">
-          <button id="invite-open" type="button">새 계정 초대</button>
-          <button type="button" id="add-class-option" hidden>새 반 추가</button>
+        <div class="account-filters">
+          <input id="account-search" type="search" aria-label="계정 검색" placeholder="이름 또는 아이디" autocomplete="off">
+          <select id="invite-filter" aria-label="초대 상태">
+            <option value="">상태 전체</option><option value="none">미발급</option><option value="active">발급 완료</option>
+            <option value="expired">만료·회수</option><option value="done">설정 완료</option>
+            <option value="missing">계정 없음</option><option value="pending">승인 대기</option>
+          </select>
         </div>
+        <div class="account-tools">
+          <button id="invite-open" type="button">학생 계정 초대</button>
+          <button type="button" id="add-class-option">새 반 추가</button>
+          <button type="button" id="add-pupil">학생 추가</button>
+        </div>
+        <p role="alert" id="account-error"></p>
+        <div id="teacher-list" hidden></div>
+        <p id="account-matches" role="status"></p>
+        <div id="unlinked-list"></div>
+        <div id="account-list"></div>
       </details>
       <div class="card admin-only">
         <div class="card-title">학생 추가</div>
         <div id="alert-student" class="alert"></div>
+        <button type="button" class="btn" id="invite-added" hidden></button>
         <div class="form-row">
           <div class="form-group">
             <label>이름</label>
@@ -1005,17 +1024,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-4"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-4"></script>
-  <script type="module" src="scripts/students.js?v=20261228-4"></script>
-  <script type="module" src="scripts/records.js?v=20261228-4"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-4"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-4"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-4"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-4"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-4"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-4"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-4"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-5"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-5"></script>
+  <script type="module" src="scripts/students.js?v=20261228-5"></script>
+  <script type="module" src="scripts/records.js?v=20261228-5"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-5"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-5"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-5"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-5"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-5"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-5"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-5"></script>
 
 </body>
 </html>

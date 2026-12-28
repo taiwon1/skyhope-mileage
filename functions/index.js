@@ -120,7 +120,12 @@ for(const [collection,pending] of [["sundayReports",false],["sundayPending",true
 // only the right to set a password, never a signed-in session.
 exports.issueInvitation=onCall(options,async request=>{
   const actor=request.auth?.uid, signed=request.auth?.token?.auth_time;
-  const {login,name,role,teacher="",uid:existing}=request.data||{};
+  const {login,name,role,teacher="",uid:existing,cancel=false}=request.data||{};
+  const duty=request.data?.duty??(teacher?"lead":"general");
+  if(typeof cancel!=="boolean" || (cancel && !existing)) throw denied();
+  if(!existing && role==="teacher" && (!["lead","assistant","general"].includes(duty) ||
+      (duty==="general" ? teacher!=="" : !/^[가-힣a-zA-Z0-9 _-]{1,40}$/.test(teacher)||!teacher.trim())))
+    throw new HttpsError("invalid-argument","교사 구분과 담당 반을 확인해주세요.");
   // Invitations use the active admin session. Password resets still require recent sign-in.
   if (!actor || !Number.isInteger(signed) ||
       !["student","teacher","manager"].includes(role) ||
@@ -151,10 +156,18 @@ exports.issueInvitation=onCall(options,async request=>{
       const old=(await tx.get(ref)).data();
       const previous=(await tx.get(account)).data();
       const targetRole=role==="student"?"approved":role;
+      const display={inviteExpiresAt:expires,inviteRole:role};
       if(existing){
         const target=await identity(tx,uid);
         if(!old?.invite || old.phase!=="ready" || previous?.login!==login || target.name!==name || target.role!==targetRole)
           throw new HttpsError("failed-precondition","이미 설정을 마쳤거나 계정이 변경됐어요. 로그인 후에는 비밀번호 초기화를 사용하세요.");
+        if(cancel){
+          if(old.expires!==request.data.expires || old.expires<=Date.now())throw new HttpsError("failed-precondition","링크가 변경되었거나 만료됐어요.");
+          tx.set(ref,{phase:"ready",invite:true,name,role:targetRole,expires:0});
+          tx.update(account,{inviteExpiresAt:0});
+          return;
+        }
+        tx.update(account,display);
       }else{
         if(previous || old || (await tx.get(db.doc("staff/"+uid))).exists) throw denied();
         if(role==="student"){
@@ -169,10 +182,10 @@ exports.issueInvitation=onCall(options,async request=>{
           const version=keep?card.version:randomBytes(16).toString("hex");
           tx.set(secret,{token:qrToken,version});
           tx.update(target,{accountUid:uid,qrToken:null,qrVersion:version});
-          tx.create(account,{name,login,status:"approved",qrToken,invited:true});
+          tx.create(account,{name,login,status:"approved",qrToken,invited:true,...display});
         }else{
           tx.create(db.doc("staff/"+uid),{name,login,role,teacher});
-          tx.create(account,{name,login,status:"staff",previousStatus:"pending",invited:true});
+          tx.create(account,{name,login,status:"staff",previousStatus:"pending",invited:true,duty:role==="teacher"?duty:"manager",...display});
         }
       }
       tx.set(ref,{phase:"ready",invite:true,actor,started:issuedAt,issuedAt,expires,role:targetRole,name,hash:digest(temporary)});
@@ -182,7 +195,7 @@ exports.issueInvitation=onCall(options,async request=>{
     if(!existing && e instanceof HttpsError && !(await account.get()).exists) await auth.deleteUser(uid);
     throw e;
   }
-  return {login,temporary,expires};
+  return cancel?{cancelled:true}:{login,temporary,expires};
 });
 const scan=require("./scan");
 exports.scanAttendance=onCall(options,request=>scan(db,request));

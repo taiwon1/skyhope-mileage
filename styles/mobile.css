@@ -387,8 +387,6 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #account-matches:empty,#account-error:empty{display:none}
 #accounts [data-account-name]{display:grid;grid-template-columns:minmax(0,1fr) 66px 90px;gap:6px;align-items:center;border-bottom:1px solid var(--border);padding:7px 0}
 #accounts .account-name{font-size:16px;text-align:left;color:var(--dark);background:none;padding:0 0 0 4px;min-width:0;overflow-wrap:anywhere}
-#accounts .account-name:after{content:"";display:inline-block;width:5px;height:5px;transform:rotate(45deg);border:solid #92a0b7;border-width:0 1.5px 1.5px 0;margin:0 0 4px 8px}
-#accounts .account-name[aria-expanded=true]:after{transform:rotate(225deg);margin-bottom:1px}
 .account-kind,.account-action{text-align:center;color:var(--text-sub);font-size:13px;font-weight:550}
 #accounts .make-invite{width:100%;color:#2d4fdb;background:#edf2ff;padding:0 4px;white-space:nowrap}
 .account-options{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:#f7f9fc;border-radius:12px;margin-bottom:5px}
@@ -405,3 +403,19 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
  .account-options{padding:8px;gap:6px}
  #accounts .account-options button{padding:0 4px;font-size:13px}
 }
+
+.account-filters{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:6px}
+#accounts #invite-filter{font-size:14px;width:100%;min-width:0;padding:0 8px;border-radius:12px}
+#accounts .account-tools{gap:6px;margin:8px 0}
+#accounts .account-tools button{white-space:nowrap;padding:0 4px;font-size:13px}
+#accounts .account-tools #invite-open{flex:1.35}
+#accounts .invitation-state{display:block;width:max-content;max-width:100%;margin-top:3px;font-size:12px;font-weight:550;color:#657189}
+#accounts .invitation-state:empty{display:none}
+#accounts [data-state=active] .invitation-state{color:#087656}
+#accounts [data-state=expired] .invitation-state{color:#b1492d}
+#accounts .account-name:before{content:"";display:inline-block;float:right;width:5px;height:5px;transform:rotate(45deg);border:solid #92a0b7;border-width:0 1.5px 1.5px 0;margin:6px 4px}
+#accounts .account-name[aria-expanded=true]:before{transform:rotate(225deg)}
+#accounts .account-options :is(.cancel-invite,.edit-pupil){grid-column:1/-1}
+#accounts .account-options .cancel-invite{background:#fff0f2;color:#aa3743}
+#invite-added[hidden]{display:none}
+#invite-added{color:var(--purple);background:var(--purple-bg);margin:8px 0}
