@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>우리 반 초대 · SkyHope</title>
+<style>
+@font-face{font-family:P;src:url(styles/pretendard.woff2)}
+*{box-sizing:border-box}
+body{font:16px/1.55 P,sans-serif;background:#f4f6fb;color:#162241;max-width:620px;margin:0 auto;padding:28px 18px}
+header,article{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header strong{font-size:24px;color:#2448d9;letter-spacing:-1px}
+h1{font-size:26px;margin:32px 0 6px}
+p,small{color:#505f7b;word-break:keep-all}
+form,article{background:white;border-radius:17px;padding:18px;margin-top:12px}
+form label,small{display:block}
+input,button{font:inherit;min-height:46px;border-radius:12px;border:0;padding:10px 14px}
+input{width:100%;margin:6px 0 16px;border:1px solid #ccd6ed}
+button{background:#304fec;color:white;font-weight:600;cursor:pointer;flex:none}
+button:disabled{opacity:.6}
+form button{width:100%}
+header button{background:white;color:#2941a6}
+small{font-size:14px;margin-top:4px}
+textarea{width:100%;height:200px}
+[hidden]{display:none}
+</style>
+<header><strong>SkyHope</strong><button hidden id="exit">로그아웃</button></header>
+<h1 id="title">우리 반 학생 초대</h1>
+<p id="status" role="status">접근 권한을 확인하고 있어요.</p>
+<form hidden>
+<label>교직원 아이디<input required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<label>비밀번호<input required type="password" autocomplete="current-password"></label>
+<button>로그인</button>
+</form>
+<main></main>
+<script type="module" src="scripts/class.js?v=20261228-7"></script>
+</html>

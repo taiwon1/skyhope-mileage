@@ -310,6 +310,33 @@ async function browserCheck(){
 }
 (async()=>{
   await seed();
+  const expiry=Date.now()+3600000;
+  const invite={phase:'ready',invite:true,role:'approved',expires:expiry};
+  const ref='classInvitations/fixture';
+  const owner=db.doc('accounts/teacher'), recovery=db.doc('passwordRecovery/student');
+  await owner.set({status:'staff',duty:'lead'});
+  await recovery.set(invite);
+  await db.doc(ref).set({name,teacher:'박태원T',studentUid:'student',expires:expiry});
+  for(const role of roles)await check(role,ref,role==='teacher');
+  await check('teacher','classInvitations',false);
+  await check('teacher',ref,false,{name});
+  await owner.update({duty:'assistant'});
+  await check('teacher',ref,false);
+  await owner.update({duty:'lead'});
+  await db.doc('staff/teacher').update({teacher:'김하늘T'});
+  await check('teacher',ref,false);
+  await db.doc('staff/teacher').update({teacher:'박태원T'});
+  await db.doc('students/'+name).update({teacher:'김하늘T'});
+  await check('teacher',ref,false);
+  await db.doc('students/'+name).update({teacher:'박태원T'});
+  for(const change of [{phase:'done'},{expires:expiry+1000},{invite:false}]) {
+    await recovery.set({...invite,...change});
+    await check('teacher',ref,false);
+  }
+  await recovery.set({...invite,expires:1});
+  await db.doc(ref).update({expires:1});
+  await check('teacher',ref,false);
+  await Promise.all([recovery.delete(),owner.delete(),db.doc(ref).delete()]);
   for(const [key,n] of [['own',name],['other',other]]){
     const ref=db.doc('attendanceQueue/'+key);
     await db.doc('attendanceQueue/'+qid(n)).set((await ref.get()).data());

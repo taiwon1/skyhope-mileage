@@ -13,7 +13,7 @@ for (const item of ['output','tests','test.html','functions','backups','firebase
 for (const file of files) {
   assert(!/^(output|backups|functions\/node_modules|tests\/\.runtime)\/|\.(xlsx|ndjson|pem|p12|csv|log)$|(^|\/)\.env|firebase-adminsdk|serviceAccount/i.test(file), 'Private or generated file: '+file);
 }
-const app = ['index.html','manifest.webmanifest','sunday-worker.js',...files.filter(f=>/^(styles|scripts)\//.test(f))];
+const app = ['index.html','class.html','manifest.webmanifest','sunday-worker.js',...files.filter(f=>/^(styles|scripts)\//.test(f))];
 const versions = new Set();
 for (const file of app) {
   assert(fs.existsSync(file),file);

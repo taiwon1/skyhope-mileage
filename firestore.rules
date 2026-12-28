@@ -47,6 +47,26 @@ service cloud.firestore {
     function ownRecords() {
       return linkedStudent() && resource.data.name == get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.name;
     }
+    // Individually encrypted first-login invitations. No client writes or listing.
+    match /classInvitations/{key} {
+      function assignedLead() {
+        let staff = get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
+        let account = get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data;
+        return account.status == 'staff' && account.duty == 'lead'
+          && staff.teacher != '' && staff.teacher == resource.data.teacher;
+      }
+      function currentInvite() {
+        let uid = resource.data.studentUid;
+        let student = get(/databases/$(database)/documents/students/$(resource.data.name)).data;
+        let invite = get(/databases/$(database)/documents/passwordRecovery/$(uid)).data;
+        let account = get(/databases/$(database)/documents/accounts/$(uid)).data;
+        return student.accountUid == uid && student.teacher == resource.data.teacher
+          && account.status == 'approved' && account.name == resource.data.name
+          && invite.phase == 'ready' && invite.invite == true && invite.role == 'approved'
+          && invite.expires == resource.data.expires && request.time.toMillis() < invite.expires;
+      }
+      allow get: if isTeacher() && assignedLead() && currentInvite();
+    }
     match /sundayReports/{date} { allow get: if staffMember(); }
     match /sundayPending/{date} { allow get: if isAdmin(); }
     match /accounts/{uid} {
