@@ -47,7 +47,7 @@ body[data-view="login"] {
   font-size: 16px; background: white; border: 1px solid #dfe2ed; border-radius: 14px;
 }
 #entry .remember { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 400; }
-#entry #remember-login { margin: 0; width: 20px; height: 20px; accent-color: var(--purple); }
+#entry .remember input[type="checkbox"] { margin: 0; width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--purple); }
 :is(#entry,#personal,#accounts,#loading-overlay) button {
   font: inherit; color: var(--purple); cursor: pointer; background: transparent; border: 0;
   min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600;

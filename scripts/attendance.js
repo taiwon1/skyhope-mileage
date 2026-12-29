@@ -1,10 +1,10 @@
-import { kstToday, attendanceRecords } from "./utils.js?v=20261228-10";
+import { kstToday, attendanceRecords } from "./utils.js?v=20261228-11";
 /**
  * attendance.js — 출석 현황 대시보드 v2
  */
 
-import { recordList } from "./records.js?v=20261228-10";
-import { studentList } from "./students.js?v=20261228-10";
+import { recordList } from "./records.js?v=20261228-11";
+import { studentList } from "./students.js?v=20261228-11";
 
 const classes = () => [...new Set(studentList.map(s=>s.teacher).filter(t=>t && /^[가-힣a-zA-Z0-9 _-]{1,40}$/.test(t)))].sort((a,b)=>a.localeCompare(b,"ko"));
 const GRADES        = ["1학년", "2학년", "3학년"];

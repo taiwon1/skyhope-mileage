@@ -1,4 +1,4 @@
-import { app } from "./firebase.js?v=20261228-10";
+import { app } from "./firebase.js?v=20261228-11";
 
 // Only fixed operation names and numeric measurements enter storage.
 const tasks={
@@ -32,14 +32,21 @@ function store(all){
   memory=all;
   if(!temporary)try{localStorage.setItem(key,JSON.stringify(all));}catch{temporary=true;}
 }
-function optedIn(){
-  try{return localStorage.getItem(sharing)==="1";}catch{return false;}
+let sessionChoice;
+function sharingEnabled(){
+  if(sessionChoice!==undefined)return sessionChoice;
+  try{return localStorage.getItem(sharing)!=="0";}catch{return false;}
+}
+function syncSharing(){
+  const enabled=sharingEnabled();
+  if(perf)perf.dataCollectionEnabled=enabled;
+  $("share").checked=$("login").checked=enabled;
 }
 async function share(id,start,ms,failed,count,retry){
-  if(!production()||!optedIn())return;
+  if(!production()||!sharingEnabled())return;
   try{
     const api=await (sdk??=import("https://www.gstatic.com/firebasejs/10.12.0/firebase-performance.js"));
-    if(!production()||!optedIn())return;
+    if(!production()||!sharingEnabled())return;
     perf??=api.initializePerformance(app,{instrumentationEnabled:false,dataCollectionEnabled:true});
     if(!perf)return;
     api.trace(perf,"sky_"+id).record(start,ms,{metrics:{failed,count,retry}});
@@ -107,7 +114,7 @@ function render(){
     list.append(card);
   }
   if(!list.children.length)list.textContent="아직 측정한 작업이 없어요.";
-  $("share").checked=optedIn();
+  syncSharing();
   if(temporary)$("status").textContent="브라우저 저장소를 사용할 수 없어 이 화면에서만 기록해요.";
 }
 for(const button of document.querySelectorAll(".speed-open"))button.onclick=()=>{
@@ -117,9 +124,8 @@ for(const button of document.querySelectorAll(".speed-open"))button.onclick=()=>
 $("close").onclick=()=>$("panel").close();
 window.addEventListener("storage",event=>{
   if(event.key!==sharing && event.key!==null)return;
-  const enabled=optedIn();
-  if(perf)perf.dataCollectionEnabled=enabled;
-  $("share").checked=enabled;
+  sessionChoice=undefined;
+  syncSharing();
   $("status").textContent="";
 });
 $("reset").onclick=()=>{
@@ -127,15 +133,16 @@ $("reset").onclick=()=>{
   store({});
   render();
 };
-$("share").onchange=()=>{
-  const enable=$("share").checked;
+syncSharing();
+$("login").onchange=$("share").onchange=event=>{
+  const enable=event.currentTarget.checked;
   try{
-    if(enable)localStorage.setItem(sharing,"1");
-    else localStorage.removeItem(sharing);
-    if(perf)perf.dataCollectionEnabled=enable;
+    localStorage.setItem(sharing,enable?"1":"0");
+    sessionChoice=undefined;
     $("status").textContent=enable?(production()?"다음 측정부터 공유해요.":"운영 사이트의 기본 주소에서만 공유해요."):"공유를 껐어요.";
   }catch{
-    $("share").checked=optedIn();
-    $("status").textContent="이 브라우저에서 설정을 저장할 수 없어요.";
+    sessionChoice=false;
+    $("status").textContent="설정을 저장할 수 없어 이 화면에서는 공유하지 않아요.";
   }
+  syncSharing();
 };

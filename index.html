@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-10" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-10">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-10">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-10">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-11" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-11">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-11">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-11">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -83,6 +83,7 @@
       <label>아이디<input id="account-id" autocomplete="username" required autocapitalize="none" spellcheck="false" placeholder="아이디 입력"></label>
       <label>비밀번호<input type="password" id="admin-pw-input" autocomplete="current-password" required placeholder="비밀번호 입력"></label>
       <label class="remember"><input type="checkbox" id="remember-login">이 기기에서 로그인 유지</label>
+      <label class="remember"><input type="checkbox" id="speed-login">Firebase에 성능 통계 공유 (선택)</label>
       <p id="entry-error" role="alert"></p>
       <button class="primary" id="login-submit">로그인</button>
       <details id="help-login"><summary>비밀번호를 잊으셨나요?</summary>
@@ -363,7 +364,7 @@
     <div id="speed-list"></div>
     <p>중앙값은 보통 걸린 시간이에요. 20건부터 표시되는 P95는 성공한 요청 100건 중 약 95건이 이 시간 안에 끝났다는 뜻이에요.</p>
     <label class="speed-choice"><input type="checkbox" id="speed-share">Firebase에 성능 통계 공유 (선택)</label>
-    <p>기본은 이 브라우저에만 저장해요. 공유하면 이후의 처리 시간, 결과, 처리 건수와 기기·브라우저 정보, 설치 식별자가 Google Firebase에 전송돼요. 이름, 계정, QR 내용은 보내지 않아요. 공용 기기에서는 다음 사용자에게도 이 설정이 적용돼요.</p>
+    <p>기본으로 켜져 있어요. 처리 시간, 결과, 처리 건수와 기기·브라우저 정보, 설치 식별자가 Google Firebase에 전송돼요. 이름, 계정, QR 내용은 보내지 않아요. 끄면 이후 기록은 이 브라우저에만 저장돼요. 공용 기기에서는 다음 사용자에게도 이 설정이 적용돼요.</p>
     <p id="speed-status" role="status"></p>
     <button class="btn" id="speed-reset">이 기기 기록 지우기</button>
   </dialog>
@@ -1074,17 +1075,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-10"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-10"></script>
-  <script type="module" src="scripts/students.js?v=20261228-10"></script>
-  <script type="module" src="scripts/records.js?v=20261228-10"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-10"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-10"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-10"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-10"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-10"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-10"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-10"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-11"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-11"></script>
+  <script type="module" src="scripts/students.js?v=20261228-11"></script>
+  <script type="module" src="scripts/records.js?v=20261228-11"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-11"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-11"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-11"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-11"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-11"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-11"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-11"></script>
 
 </body>
 </html>

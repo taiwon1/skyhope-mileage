@@ -1,5 +1,5 @@
 const prefix="skyhope-static-"+self.registration.scope+"@";
-const version="20261228-10";
+const version="20261228-11";
 const cacheName=prefix+version;
 self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys

@@ -1,18 +1,18 @@
-import { measure, ready } from "./metrics.js?v=20261228-10";
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-10";
-import { mayView } from "./settings.js?v=20261228-10";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-10";
-import { studentList } from "./students.js?v=20261228-10";
+import { measure, ready } from "./metrics.js?v=20261228-11";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-11";
+import { mayView } from "./settings.js?v=20261228-11";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-11";
+import { studentList } from "./students.js?v=20261228-11";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261228-10";
-import { startListener as startRecords  } from "./records.js?v=20261228-10";
-import { startListener as startStudents } from "./students.js?v=20261228-10";
-import { startListener as startNotices  } from "./notice.js?v=20261228-10";
-export { showAlert } from "./utils.js?v=20261228-10";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261228-11";
+import { startListener as startRecords  } from "./records.js?v=20261228-11";
+import { startListener as startStudents } from "./students.js?v=20261228-11";
+import { startListener as startNotices  } from "./notice.js?v=20261228-11";
+export { showAlert } from "./utils.js?v=20261228-11";
 
 // ── 탭 전환 ──────────────────────────────────────────────
 let navigation=0;
