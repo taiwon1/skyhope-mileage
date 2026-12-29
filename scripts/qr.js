@@ -1,8 +1,9 @@
-import { db } from "./firebase.js?v=20261228-9";
-import { createRecord,logChange } from "./history.js?v=20261228-9";
-import { policy,points } from "./settings.js?v=20261228-9";
-import { getStudent,studentList } from "./students.js?v=20261228-9";
-import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261228-9";
+import { measure } from "./metrics.js?v=20261228-10";
+import { db } from "./firebase.js?v=20261228-10";
+import { createRecord,logChange } from "./history.js?v=20261228-10";
+import { policy,points } from "./settings.js?v=20261228-10";
+import { getStudent,studentList } from "./students.js?v=20261228-10";
+import { activityId, validDate, toLocalDate, kstToday } from "./utils.js?v=20261228-10";
 import { collection, doc, onSnapshot, query, where, getDocsFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -26,7 +27,7 @@ export function newToken() {
 }
 
 async function showPass(name, token, valid) {
-  const {default: generate} = await import("./qr-generator.js?v=20261228-9");
+  const {default: generate} = await import("./qr-generator.js?v=20261228-10");
   if (!valid()) return;
   const qr = generate(0,"M");
   qr.addData(prefix + token);
@@ -158,6 +159,17 @@ function signalScan(){
 export async function enqueue(code,date,at=new Date(),active=()=>desk.open && date===$("date").value) {
   if (!staff() || !active() || !dateValid(date)) throw Error("출석할 주일을 확인하세요.");
   if (!/^skyhope:1:[a-f0-9]{32}$/.test(code)) throw Error("SkyHope 출석 QR을 보여주세요.");
+  const finish=measure("scan");
+  try {
+    const result=await submitScan(code,date,at,active);
+    finish();
+    return result;
+  } catch(error){
+    finish(false);
+    throw error;
+  }
+}
+async function submitScan(code,date,at,active){
   const token = code.slice(prefix.length);
   signalScan();
   const {getFunctions,httpsCallable}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
@@ -277,16 +289,19 @@ export function openQuick(name,date,scan,old) {
       close.disabled=true;
       for (const b of actions.children) b.disabled=true;
       status.textContent="저장 중…";
+      const finish=measure("single");
       try {
         if (revision!==policy.revision) throw Error("배점이 바뀌었어요. 창을 닫고 다시 선택해주세요.");
         const saved=old?await correctAttendance(old,early,revision):
           await decide(scan || {name,date},false,await existing(date),early,revision);
+        finish();
         if (saved) modal.close();
         else {
           actions.replaceChildren();
           status.textContent="이미 처리됐거나 출석 상태가 변경됐어요.";
         }
       } catch(error) {
+        finish(false);
         status.textContent=message(error);
       } finally {
         busy=false;
@@ -337,10 +352,12 @@ export function openBatch(rows) {
   summary();
   close.onclick=()=>modal.close();
   modal.oncancel=e=>{if(busy)e.preventDefault();};
+  let retry=false;
   save.onclick=async()=>{
     const selected=items.filter(i=>!i.done && i.select.value!=="hold");
     if (busy || !selected.length || !staff()) return;
     busy=save.disabled=close.disabled=true;
+    const finish=measure("batch",selected.length,retry);
     for (const i of items) i.select.disabled=true;
     let saved=0, skipped=0, failed=0;
     status.textContent="출석 기록 확인 중…";
@@ -370,12 +387,16 @@ export function openBatch(rows) {
       status.textContent=saved+"명 승인 완료"+(skipped?" · "+skipped+"명 건너뜀":"")+
         (failed?" · "+failed+"명 실패":"");
       if (failed) save.textContent=failed+"명 재시도";
+      retry=failed>0;
+      finish(!retry);
       if (!failed && !skipped && desk.open) {
         feedback(status.textContent);
         modal.close();
       }
       if (items.every(i=>i.done)) save.hidden=true;
     } catch(error) {
+      retry=true;
+      finish(false);
       summary();
       status.textContent=message(error);
     } finally {
@@ -406,6 +427,7 @@ async function approve(rows,remove=false) {
   render();
   let saved=0, skipped=0;
   const errors=[];
+  const finish=remove?()=>{}:measure(selected.length===1?"single":"batch",selected.length);
   try {
     const already = remove ? null : await existing(rows[0].date);
     await processGroups(selected,remove,already,policy.revision,({row},{added,error},count)=>{
@@ -417,7 +439,8 @@ async function approve(rows,remove=false) {
     const status = remove ? (errors.length ? "제외 실패" : "대기에서 제외했습니다.") :
       saved+"명 적립 완료"+(skipped ? " · 이미 처리된 "+skipped+"명 제외" : "");
     feedback([status,...errors].join(" / "),errors.length>0);
-  } catch(error) { feedback(message(error),true); }
+    finish(!errors.length);
+  } catch(error) { finish(false);feedback(message(error),true); }
   finally {
     busy=false;
     $("issue").hidden=false;
@@ -503,7 +526,7 @@ async function camera() {
   $("camera").textContent="카메라 중지";
   feedback("카메라 권한을 허용해주세요.");
   try {
-    await import("./qr-reader.js?v=20261228-9");
+    await import("./qr-reader.js?v=20261228-10");
     if (id!==cameraId) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
     if (id!==cameraId) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -545,7 +568,7 @@ async function upload() {
   $("upload").disabled=true;
   feedback("이미지 확인 중…",false,"checking");
   try {
-    await import("./qr-reader.js?v=20261228-9");
+    await import("./qr-reader.js?v=20261228-10");
     const image=new Image();
     image.src=url;
     await image.decode();

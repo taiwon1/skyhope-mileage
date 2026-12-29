@@ -1,17 +1,18 @@
-import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-9";
-import { mayView } from "./settings.js?v=20261228-9";
-import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-9";
-import { studentList } from "./students.js?v=20261228-9";
+import { measure, ready } from "./metrics.js?v=20261228-10";
+import { kstToday, validDate, attendanceRecords } from "./utils.js?v=20261228-10";
+import { mayView } from "./settings.js?v=20261228-10";
+import { approvalQueue, canApprove, pendingNames, queueReady, openQuick, openBatch } from "./qr.js?v=20261228-10";
+import { studentList } from "./students.js?v=20261228-10";
 /**
  * app.js
  * 앱 진입점 — 탭 전환, 전체 초기화
  */
 
-import { startListener as startNewcomers } from "./newcomer.js?v=20261228-9";
-import { startListener as startRecords  } from "./records.js?v=20261228-9";
-import { startListener as startStudents } from "./students.js?v=20261228-9";
-import { startListener as startNotices  } from "./notice.js?v=20261228-9";
-export { showAlert } from "./utils.js?v=20261228-9";
+import { startListener as startNewcomers } from "./newcomer.js?v=20261228-10";
+import { startListener as startRecords  } from "./records.js?v=20261228-10";
+import { startListener as startStudents } from "./students.js?v=20261228-10";
+import { startListener as startNotices  } from "./notice.js?v=20261228-10";
+export { showAlert } from "./utils.js?v=20261228-10";
 
 // ── 탭 전환 ──────────────────────────────────────────────
 let navigation=0;
@@ -20,6 +21,7 @@ async function showTab(id) {
   if (["summary", "ranking"].includes(id) && !mayView(id)) return;
   if (id === "attend" && !window.authState?.isAdmin && !window.authState?.isTeacher) return;
   const request=++navigation;
+  const finish=measure("tab");
   const loading=document.getElementById("history-loading");
   loading.hidden=true;
   if(id!=="home" && !window.records.hasRecords()){
@@ -27,7 +29,7 @@ async function showTab(id) {
     const ok=await window.records.ensureHistory();
     if(request!==navigation)return;
     loading.hidden=true;
-    if(!ok || document.body.dataset.view!=="staff")return;
+    if(!ok || document.body.dataset.view!=="staff"){finish(false);return;}
   }
   // 섹션
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
@@ -50,6 +52,7 @@ async function showTab(id) {
 
   // 스크롤 맨 위로
   window.scrollTo({ top: 0, behavior: "instant" });
+  requestAnimationFrame(()=>{if(request===navigation)finish();});
 }
 
 function recentSunday() {
@@ -151,6 +154,7 @@ function renderHome() {
       chip.setAttribute("aria-label",name+" "+(interactive?({absent:"출석 등록",present:"출석 유형 변경",pending:"QR 출석 승인"})[status]:labels[status]));
     }
   }
+  if(document.body.dataset.view==="staff")ready("staff_login");
 }
 
 function openAttendance() {

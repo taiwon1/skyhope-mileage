@@ -77,6 +77,7 @@ module.exports=async(page,base,seed)=>{
       await check(name,selector+'[open]');
       await page.locator(selector).evaluate(el=>el.close());
     }
+    await modal('speed','.speed-open:visible','#speed-panel');
     if(role==='student'){
       await page.click('#my-class summary');
       await check('personal','#personal');

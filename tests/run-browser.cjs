@@ -196,7 +196,7 @@ test('DB 읽기 실패 시 빈 화면 대신 오류 표시',async()=>{await page
 test('공지 연속 탭 중복 방지',async()=>{await role('admin');await fill({'notice-title':'연속 등록','notice-content':'한 번만 저장'});await page.evaluate(()=>Promise.all([window.notice.add(),window.notice.add()]));assert.equal(Object.values(await state('notices')).filter(n=>n.title==='연속 등록').length,1)});
 test('학생 501개 활동 일괄 삭제 및 실패 재시도',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.students['많은학생']={name:'많은학생',gender:'남',grade:'1학년',teacher:'박태원T'};for(let i=0;i<501;i++)window.__db.state.records['bulk-'+i]={name:'많은학생',date:'2026-09-06',activity:'기타 활동',etcName:String(i),pts:1,createdAt:i};window.__db.emit();window.__failNextWrite=true});await page.evaluate(()=>window.students.remove('많은학생'));assert.ok((await state('students'))['많은학생']);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,501);await page.evaluate(()=>window.students.remove('많은학생'));assert.equal((await state('students'))['많은학생'],undefined);assert.equal(Object.values(await state('records')).filter(r=>r.name==='많은학생').length,0)});
 test('CSV 쉼표·따옴표·수식 문자열 처리',async()=>{await role('admin');await page.evaluate(()=>{window.__db.state.records.csv={name:'가학생',date:'2026-09-13',activity:'기타 활동',etcName:'=HYPERLINK("x"),내용',pts:20,createdAt:99};window.__db.emit()});await page.evaluate(()=>window.records.resetFilter());const downloadPromise=page.waitForEvent('download');await page.evaluate(()=>window.records.exportCSV());const download=await downloadPromise;const file=await download.path();const csv=fs.readFileSync(file,'utf8');assert.ok(csv.includes('"\'=HYPERLINK(""x""),내용"'))});
-test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-9');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
+test('해외 기기 시간대에서도 KST 연초 날짜와 올해 집계',async()=>{const context=await page.context().browser().newContext({timezoneId:'America/Los_Angeles'});try{await context.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await context.newPage();await p.clock.install({time:new Date('2025-12-31T15:05:00Z')});await p.goto(base+'/test.html');const result=await p.evaluate(async()=>{const u=await import('/scripts/utils.js?v=20261228-10');return {today:u.toLocalDate(),year:u.kstToday().getFullYear(),month:u.kstToday().getMonth(),future:u.validDate('2026-01-02'),invalid:u.validDate('2026-02-30')}});assert.deepEqual(result,{today:'2026-01-01',year:2026,month:0,future:false,invalid:false})}finally{await context.close()}});
 
 test('월별 그래프·상단 카드 평균 일치 및 중복·평일·미래 제외', async()=>{
   const original = await state('records');
@@ -352,6 +352,25 @@ test('모바일 교사 정산 메뉴·체크박스 크기·관리자 재로그�
   await tab('ranking');assert.ok((await page.locator('#ranking-list').innerText()).length>0);
 });
 
+test('성능 기록 · 기기 통계, P95, 저장 한도, 초기화와 공유 기본값',async()=>{
+  await role('admin');
+  await page.click('.speed-open:visible');
+  assert.equal(await page.isChecked('#speed-share'),false);
+  assert.match(await page.innerText('#speed-list'),/교직원 로그인/);
+  await page.click('#speed-close');
+  await page.evaluate(async()=>{
+    const {measure}=await import('./scripts/metrics.js?v=20261228-10');
+    for(let i=1;i<=205;i++)measure('batch',7,i===205)(i!==204);
+  });
+  await page.click('.speed-open:visible');
+  const card=page.locator('#speed-list section').filter({hasText:'출석 일괄 승인'});
+  assert.match(await card.innerText(),/P95 \d+ms/);
+  assert.match(await card.innerText(),/총 200회 · 실패 1회/);
+  assert.match(await card.innerText(),/재시도 1회/);
+  await page.click('#speed-reset');
+  assert.match(await page.innerText('#speed-list'),/아직 측정/);
+  await page.click('#speed-close');
+});
 test('로고·새로고침 버튼은 필터를 무시하고 다른 탭의 작성 내용도 보호',async()=>{
   await role('admin');
   await tab('record');
@@ -684,6 +703,7 @@ test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인�
     const canvas=document.createElement('canvas');
     const ctx=canvas.getContext('2d');
     canvas.width=canvas.height=500;
+    let cameraTrack;
     window.displayCard=token=>{
       const qr=generate(0,'M');
       qr.addData('skyhope:1:'+token);qr.make();
@@ -692,9 +712,12 @@ test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인�
       ctx.fillStyle='black';
       for(let i=0;i<size;i++)for(let j=0;j<size;j++)
         if(qr.isDark(i,j))ctx.fillRect(250-size*5+j*10,250-size*5+i*10,10,10);
+      // Unlike a physical camera, a static canvas may emit no more frames after a fast card change.
+      cameraTrack?.requestFrame();
     };
     navigator.mediaDevices.getUserMedia=async()=>{
       const stream=canvas.captureStream(10);
+      cameraTrack=stream.getVideoTracks()[0];
       window.displayCard('a'.repeat(32));
       return stream;
     };
@@ -702,6 +725,7 @@ test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인�
     window.__db.replace('students',{'가학생':{name:'가학생',qrToken:null,qrVersion:'a'},'나학생':{name:'나학생',qrToken:null,qrVersion:'b'}}); window.__db.replace('qrSecrets',{'가학생':{token:'a'.repeat(32),version:'a'},'나학생':{token:'b'.repeat(32),version:'b'}});
   });
   await page.click('#qr-open');
+  await page.evaluate(()=>localStorage.removeItem("skyhope-speed-v1"));
   await page.click('#station-start');
   await page.locator('#station-result').filter({hasText:'가학생'}).waitFor();
   assert.equal(await page.getAttribute('#station','data-scan'),'received');
@@ -710,6 +734,8 @@ test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인�
   assert.equal(await page.isVisible('main'),false);
   assert.equal(await page.isVisible('#qr-desk'),false);
   await page.keyboard.press('Escape');
+  await page.waitForSelector('#station-result.compact');
+  assert.equal(await page.isVisible('#station-result strong'),true);
   await page.waitForSelector('#station-result',{state:'hidden'});
   assert.equal(await page.getAttribute('#station','data-scan'),null);
   await page.waitForTimeout(500);
@@ -719,12 +745,19 @@ test('태블릿 잠금, QR 연속 인식, 새로고침 유지와 교사 재인�
   assert.equal(Object.keys(await state('attendanceQueue')).length,2);
   assert.equal(Object.keys(await state('records')).length,0);
   await page.setViewportSize({width:1180,height:820});
+  const started=Date.now();
   await page.evaluate(()=>window.displayCard('a'.repeat(32)));
-  await page.waitForSelector('#station[data-scan=duplicate] .scan-clock');
+  await page.waitForFunction(()=>document.querySelector('#station').dataset.scan==='duplicate',null,{polling:20});
+  assert.equal(await page.isVisible('#station-result .scan-clock'),true);
+  const elapsed=Date.now()-started;
+  console.log('QR next card (ms)',elapsed);
+  assert(elapsed<1500);
   assert.equal(await page.isVisible('.scan-check'),false);
   await page.evaluate(()=>window.displayCard('d'.repeat(32)));
   await page.waitForSelector('#station[data-scan=error]');
   assert.equal(await page.isVisible('#station-result'),false);
+  const scans=await page.evaluate(()=>JSON.parse(localStorage.getItem('skyhope-speed-v1')).scan);
+  assert.deepEqual(scans.map(row=>row[2]),[0,0,0,1]);
   assert.equal(Object.keys(await state('attendanceQueue')).length,2);
   await page.reload();
   await page.waitForSelector('#station');

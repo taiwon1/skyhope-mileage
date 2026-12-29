@@ -204,7 +204,7 @@ async function browserCheck(){
     import {initializeApp} from "${sdk}firebase-app.js";
     import {getAuth,connectAuthEmulator} from "${sdk}firebase-auth.js";
     import {getFirestore,connectFirestoreEmulator} from "${sdk}firebase-firestore.js";
-    const app=initializeApp({projectId:"demo-permissions",apiKey:"demo",appId:"1:123:web:demo"});
+    export const app=initializeApp({projectId:"demo-permissions",apiKey:"demo",appId:"1:123:web:demo"});
     connectAuthEmulator(getAuth(app),"http://127.0.0.1:9294",{disableWarnings:true});
     export const db=getFirestore(app);
     connectFirestoreEmulator(db,"127.0.0.1",8294);

@@ -4,18 +4,19 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { db } from "./firebase.js?v=20261228-9";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-9";
-import { init } from "./app.js?v=20261228-9";
-import { renderStats } from "./student-stats.js?v=20261228-9";
-import { setupStation } from "./station.js?v=20261228-9";
-import { setupIllustrations } from "./illustration.js?v=20261228-9";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-9";
-import { initYears } from "./history.js?v=20261228-9";
-import { watchSettings } from "./settings.js?v=20261228-9";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-9";
-import { studentList } from "./students.js?v=20261228-9";
-import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-9";
+import { startLogin, loginError, ready } from "./metrics.js?v=20261228-10";
+import { db } from "./firebase.js?v=20261228-10";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-10";
+import { init } from "./app.js?v=20261228-10";
+import { renderStats } from "./student-stats.js?v=20261228-10";
+import { setupStation } from "./station.js?v=20261228-10";
+import { setupIllustrations } from "./illustration.js?v=20261228-10";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-10";
+import { initYears } from "./history.js?v=20261228-10";
+import { watchSettings } from "./settings.js?v=20261228-10";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-10";
+import { studentList } from "./students.js?v=20261228-10";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-10";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();
@@ -103,6 +104,7 @@ form.onsubmit = async event => {
   const submit = byId("login-submit");
   if (submit.disabled) return;
   submit.disabled = true;
+  startLogin();
   submit.textContent="로그인 중…";
   submit.setAttribute("aria-busy","true");
   const waiting=setTimeout(()=>submit.textContent="연결을 기다리고 있어요…",4000);
@@ -114,6 +116,7 @@ form.onsubmit = async event => {
     form.reset();
     error.textContent = "";
   } catch (cause) {
+    loginError();
     error.textContent = ({
       "auth/email-already-in-use": "이미 사용 중인 아이디입니다.",
       "auth/too-many-requests": "잠시 후 다시 시도하세요.",
@@ -133,6 +136,7 @@ for (const button of document.querySelectorAll(".logout")) {
 }
 
 function failClosed() {
+  loginError();
   byId("slow-reload").hidden=true;
   document.body.dataset.view = "error";
   const overlay = byId("loading-overlay");
@@ -242,6 +246,7 @@ function watchAccount(uid) {
     show("personal");
     const name = approved ? request.name : null;
     setPass(name, request?.qrToken);
+    if(approved)ready("student_login");
     if (linkedName === name) return;
     linkedName = name;
     stopRecords?.();

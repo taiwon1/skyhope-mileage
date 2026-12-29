@@ -1,4 +1,4 @@
-import {attendanceRecords, kstToday, toLocalDate} from "./utils.js?v=20261228-9";
+import {attendanceRecords, kstToday, toLocalDate} from "./utils.js?v=20261228-10";
 
 // Both views count elapsed Sundays, including today in Korea.
 export function renderStats(attendance,trend,records) {

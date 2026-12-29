@@ -6,10 +6,10 @@
   <title>고등부 마일리지 — SkyHope</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="styles/main.css?v=20261228-9" />
-  <link rel="stylesheet" href="styles/account.css?v=20261228-9">
-  <link rel="stylesheet" href="styles/qr.css?v=20261228-9">
-  <link rel="stylesheet" href="styles/mobile.css?v=20261228-9">
+  <link rel="stylesheet" href="styles/main.css?v=20261228-10" />
+  <link rel="stylesheet" href="styles/account.css?v=20261228-10">
+  <link rel="stylesheet" href="styles/qr.css?v=20261228-10">
+  <link rel="stylesheet" href="styles/mobile.css?v=20261228-10">
   <script>window.authState = { isAdmin: false, isTeacher: false };</script>
 </head>
 <body class="readonly" data-view="login">
@@ -353,8 +353,20 @@
       <div id="my-list" class="recent-only"></div>
       <button id="more-activity" aria-controls="my-list" aria-expanded="false" hidden>전체 기록 보기</button>
     </div>
+    <button type="button" class="speed-open">이 기기 성능 기록</button>
     <button class="change-password">비밀번호 변경</button>
   </section>
+
+  <dialog id="speed-panel" class="qr-window" aria-labelledby="speed-title">
+    <div class="speed-head"><h2 id="speed-title">이 기기 성능 기록</h2><button class="btn" id="speed-close">닫기</button></div>
+    <p id="speed-note">최근 28일 · 항목별 최대 200회<br>시간은 성공한 요청 기준이며 실패율에는 부분 실패도 포함돼요.</p>
+    <div id="speed-list"></div>
+    <p>중앙값은 보통 걸린 시간이에요. 20건부터 표시되는 P95는 성공한 요청 100건 중 약 95건이 이 시간 안에 끝났다는 뜻이에요.</p>
+    <label class="speed-choice"><input type="checkbox" id="speed-share">Firebase에 성능 통계 공유 (선택)</label>
+    <p>기본은 이 브라우저에만 저장해요. 공유하면 이후의 처리 시간, 결과, 처리 건수와 기기·브라우저 정보, 설치 식별자가 Google Firebase에 전송돼요. 이름, 계정, QR 내용은 보내지 않아요. 공용 기기에서는 다음 사용자에게도 이 설정이 적용돼요.</p>
+    <p id="speed-status" role="status"></p>
+    <button class="btn" id="speed-reset">이 기기 기록 지우기</button>
+  </dialog>
 
   <!-- 학생 수정 모달 -->
   <dialog id="edit-modal" class="qr-window" aria-labelledby="edit-title">
@@ -470,6 +482,7 @@
       <button class="home-action admin-only" data-tab="ranking"><span class="action-icon"></span>랭킹</button>
       <button class="admin-only" id="year-open">연도별 데이터 관리 · 변경 이력</button>
       <button class="admin-only" id="settings-open">운영 설정</button>
+      <button type="button" class="speed-open">이 기기 성능 기록</button>
       <button class="change-password">비밀번호 변경</button>
       </div>
     </section>
@@ -1061,17 +1074,17 @@
     </div>
   </nav>
 
-  <script type="module" src="scripts/firebase.js?v=20261228-9"></script>
-  <script type="module" src="scripts/utils.js?v=20261228-9"></script>
-  <script type="module" src="scripts/students.js?v=20261228-9"></script>
-  <script type="module" src="scripts/records.js?v=20261228-9"></script>
-  <script type="module" src="scripts/summary.js?v=20261228-9"></script>
-  <script type="module" src="scripts/ranking.js?v=20261228-9"></script>
-  <script type="module" src="scripts/profile.js?v=20261228-9"></script>
-  <script type="module" src="scripts/notice.js?v=20261228-9"></script>
-  <script type="module" src="scripts/newcomer.js?v=20261228-9"></script>
-  <script type="module" src="scripts/attendance.js?v=20261228-9"></script>
-  <script type="module" src="scripts/auth.js?v=20261228-9"></script>
+  <script type="module" src="scripts/firebase.js?v=20261228-10"></script>
+  <script type="module" src="scripts/utils.js?v=20261228-10"></script>
+  <script type="module" src="scripts/students.js?v=20261228-10"></script>
+  <script type="module" src="scripts/records.js?v=20261228-10"></script>
+  <script type="module" src="scripts/summary.js?v=20261228-10"></script>
+  <script type="module" src="scripts/ranking.js?v=20261228-10"></script>
+  <script type="module" src="scripts/profile.js?v=20261228-10"></script>
+  <script type="module" src="scripts/notice.js?v=20261228-10"></script>
+  <script type="module" src="scripts/newcomer.js?v=20261228-10"></script>
+  <script type="module" src="scripts/attendance.js?v=20261228-10"></script>
+  <script type="module" src="scripts/auth.js?v=20261228-10"></script>
 
 </body>
 </html>

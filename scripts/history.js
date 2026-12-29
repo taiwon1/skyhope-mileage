@@ -1,10 +1,10 @@
-import { db } from "./firebase.js?v=20261228-9";
+import { db } from "./firebase.js?v=20261228-10";
 import { collection, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { toLocalDate, attendanceRecords } from "./utils.js?v=20261228-9";
-import { initRollover } from "./rollover.js?v=20261228-9";
-import { markMove } from "./settings.js?v=20261228-9";
+import { toLocalDate, attendanceRecords } from "./utils.js?v=20261228-10";
+import { initRollover } from "./rollover.js?v=20261228-10";
+import { markMove } from "./settings.js?v=20261228-10";
 
-import {getStudent} from "./students.js?v=20261228-9";
+import {getStudent} from "./students.js?v=20261228-10";
 export function canAttend(student){
   const user=window.authState;
   return !!(user?.isAdmin || user?.isManager || (user?.isTeacher && user.teacher?.trim() && user.teacher===student?.teacher));

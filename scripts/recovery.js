@@ -1,4 +1,4 @@
-import {studentList} from "./students.js?v=20261228-9";
+import {studentList} from "./students.js?v=20261228-10";
 import {getAuth, EmailAuthProvider, reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const byId=id=>document.getElementById(id);

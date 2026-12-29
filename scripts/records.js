@@ -4,8 +4,9 @@
  * [신규] 반별 학생 필터 입력폼 + 여러 명 한번에 등록 (체크박스)
  */
 
-import { rememberActivity } from "./refresh.js?v=20261228-9";
-import { db } from "./firebase.js?v=20261228-9";
+import { measure } from "./metrics.js?v=20261228-10";
+import { rememberActivity } from "./refresh.js?v=20261228-10";
+import { db } from "./firebase.js?v=20261228-10";
 import {
   collection,
   doc,
@@ -16,11 +17,11 @@ import {
   runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-9";
-import { studentList } from "./students.js?v=20261228-9";
-import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-9";
+import { showAlert, validDate, activityId, escapeHTML, csvCell, listenerError, toLocalDate } from "./utils.js?v=20261228-10";
+import { studentList } from "./students.js?v=20261228-10";
+import { canAttend, canManage, createRecord, logChange } from "./history.js?v=20261228-10";
 
-import {points as POINTS} from "./settings.js?v=20261228-9";
+import {points as POINTS} from "./settings.js?v=20261228-10";
 
 const BADGE = {
   "금요기도회 참석": "badge-purple",
@@ -249,6 +250,7 @@ async function add() {
   saving = true;
   const button = document.getElementById('record-save-button');
   const status = document.getElementById('record-save-status');
+  const finish=measure("save",entries.length,status.classList.contains("error"));
   const originalLabel = button.textContent;
   const controls = [...document.querySelectorAll('.record-input-card input, .record-input-card select, .record-input-card button')];
   const wasDisabled = controls.map(el => el.disabled);
@@ -280,11 +282,13 @@ async function add() {
     });
     status.className = 'save-status success';
     rememberActivity();
+    finish();
     status.textContent = count + '건 저장 완료' + (entries.length > count ? ' · 기존 기록은 중복 적립하지 않았습니다.' : '');
     showAlert('record', count + '건 적립 완료! 이미 등록된 활동은 중복 적립하지 않았습니다.', 'success');
     document.querySelectorAll('#tab-record input[type="checkbox"]').forEach(cb=>cb.checked=false);
   } catch(e) {
     status.className = 'save-status error';
+    finish(false);
     status.textContent = '저장하지 못했습니다. 입력은 유지되어 있으니 연결 확인 후 다시 눌러주세요.';
     showAlert('record', '저장 실패: ' + e.message, 'error');
   } finally {

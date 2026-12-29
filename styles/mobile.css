@@ -433,6 +433,17 @@ body[data-view=staff] #in-date{width:100%;max-width:100%;display:block}
 #accounts .account-name[aria-expanded=true]:before{transform:rotate(225deg)}
 #accounts .account-options :is(.cancel-invite,.edit-pupil){grid-column:1/-1}
 #accounts .account-options .cancel-invite{background:#fff0f2;color:#aa3743}
+#personal button.speed-open{background:var(--purple-bg);margin:14px 8px 0 0;padding:0 14px;border-radius:12px;font-weight:650}
+#speed-panel{width:min(94vw,480px);padding:0 18px 22px;overscroll-behavior:contain}
+.speed-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:white;padding:14px 0 8px}
+#speed-panel p,#speed-list{color:#55647e;font-size:14px;line-height:1.55;word-break:keep-all}
+#speed-list section{padding:13px 14px;background:#f3f6fc;border-radius:14px;margin-bottom:9px;font-variant-numeric:tabular-nums}
+#speed-list strong{display:block;font-size:16px;color:#182547;margin-bottom:4px}
+#speed-list section div:nth-child(3){color:#2452c1}
+#speed-list section.over div:nth-child(3){color:#a23d12}
+#speed-panel .speed-choice{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;word-break:keep-all}
+#speed-panel #speed-share{width:20px;height:20px;min-height:0;flex-shrink:0;accent-color:#3756f7}
+#speed-reset{width:100%}
 .header-actions{display:flex;align-items:center;gap:2px}
 .header-actions .refresh-icon,#personal .header-actions .refresh-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;cursor:pointer;border:none;border-radius:50%;background:transparent;touch-action:manipulation}
 .refresh-icon::before{content:"";width:21px;height:21px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359677e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10a8.2 8.2 0 1 0-.6 6M20 4v6h-6'/%3E%3C/svg%3E") center/contain no-repeat}

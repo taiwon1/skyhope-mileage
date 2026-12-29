@@ -1,5 +1,5 @@
-import { decode, enqueue } from "./qr.js?v=20261228-9";
-import { toLocalDate, validDate } from "./utils.js?v=20261228-9";
+import { decode, enqueue } from "./qr.js?v=20261228-10";
+import { toLocalDate, validDate } from "./utils.js?v=20261228-10";
 
 const key="skyhope-station-v1";
 const el=id=>document.getElementById("station-"+id);
@@ -8,9 +8,11 @@ const form=el("form"), password=form.querySelector("input");
 const prompt="카메라에 QR을 비추면 자동으로 접수돼요.";
 const [scanTitle,doneTitle]=document.querySelectorAll(".station-copy h1 span");
 const station=document.getElementById("station"), student=result.querySelector("strong");
-let session, generation=0, timer, wake, verifying=false;
+let session, generation=0, timer, resultTimer, wake, verifying=false;
 const active=()=>document.body.dataset.view==="station";
 function clearResult() {
+  clearTimeout(resultTimer);
+  result.classList.remove("compact");
   scanTitle.hidden=false;
   doneTitle.hidden=true;
   result.hidden=true;
@@ -42,7 +44,7 @@ async function startCamera(){
   el("retry").hidden=true;
   hint.textContent="카메라를 준비하고 있어요.";
   try {
-    await import("./qr-reader.js?v=20261228-9");
+    await import("./qr-reader.js?v=20261228-10");
     if (!valid()) return;
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"user"}},audio:false});
     if (!valid()) { stream.getTracks().forEach(t=>t.stop()); return; }
@@ -56,10 +58,6 @@ async function startCamera(){
     async function scan(){
       if (!valid()) return;
       if (!sameDay()) return paused("날짜가 바뀌었어요. 출석 주일을 다시 선택해주세요.",false);
-      if (station.dataset.scan) {
-        clearResult();
-        hint.textContent=prompt;
-      }
       try {
         const code=decode(video,video.videoWidth,video.videoHeight);
         if (!code) {
@@ -67,6 +65,7 @@ async function startCamera(){
         } else {
           blank=0;
           if (code!==last) {
+            clearResult();
             last=code;
             station.dataset.scan="checking";
             hint.textContent="출석 확인 중…";
@@ -79,15 +78,34 @@ async function startCamera(){
             doneTitle.hidden=false;
             result.hidden=false;
             hint.textContent="선생님이 승인하면 마일리지가 적립돼요.";
-            timer=setTimeout(scan,2100);
+            // Keep feedback visible while the camera looks for the next card.
+            resultTimer=setTimeout(()=>{
+              if (!valid()) return;
+              clearResult();
+              hint.textContent=prompt;
+            },1500);
+            timer=setTimeout(()=>{
+              if (!valid()) return;
+              result.classList.add("compact");
+              scanTitle.hidden=false;
+              doneTitle.hidden=true;
+              hint.textContent="다음 학생도 QR을 비춰 주세요.";
+              scan();
+            },600);
             return;
           }
         }
       } catch(error) {
         if (!valid()) return;
+        clearResult();
         station.dataset.scan="error";
         hint.textContent=error.code || !(error instanceof Error) ? "접수하지 못했어요. 인터넷 연결을 확인하고 다시 비춰주세요." : error.message;
-        timer=setTimeout(scan,2400);
+        resultTimer=setTimeout(()=>{
+          if (!valid()) return;
+          clearResult();
+          hint.textContent=prompt;
+        },2400);
+        timer=setTimeout(scan,600);
         return;
       }
       timer=setTimeout(scan,220);

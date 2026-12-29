@@ -1,4 +1,4 @@
-import {db} from "./firebase.js?v=20261228-9";
+import {db} from "./firebase.js?v=20261228-10";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserSessionPersistence} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
