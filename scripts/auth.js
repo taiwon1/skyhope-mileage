@@ -4,19 +4,19 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { startLogin, loginError, ready } from "./metrics.js?v=20261228-11";
-import { db } from "./firebase.js?v=20261228-11";
-import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-11";
-import { init } from "./app.js?v=20261228-11";
-import { renderStats } from "./student-stats.js?v=20261228-11";
-import { setupStation } from "./station.js?v=20261228-11";
-import { setupIllustrations } from "./illustration.js?v=20261228-11";
-import { initDesk, setPass, newToken } from "./qr.js?v=20261228-11";
-import { initYears } from "./history.js?v=20261228-11";
-import { watchSettings } from "./settings.js?v=20261228-11";
-import { initSunday, stopAlerts } from "./sunday.js?v=20261228-11";
-import { studentList } from "./students.js?v=20261228-11";
-import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-11";
+import { startLogin, loginError, ready } from "./metrics.js?v=20261228-12";
+import { db } from "./firebase.js?v=20261228-12";
+import { addClassOption, attendanceRecords, toLocalDate, kstToday } from "./utils.js?v=20261228-12";
+import { init } from "./app.js?v=20261228-12";
+import { renderStats } from "./student-stats.js?v=20261228-12";
+import { setupStation } from "./station.js?v=20261228-12";
+import { setupIllustrations } from "./illustration.js?v=20261228-12";
+import { initDesk, setPass, newToken } from "./qr.js?v=20261228-12";
+import { initYears } from "./history.js?v=20261228-12";
+import { watchSettings } from "./settings.js?v=20261228-12";
+import { initSunday, stopAlerts } from "./sunday.js?v=20261228-12";
+import { studentList } from "./students.js?v=20261228-12";
+import { inviteNew, cancelInvitation, configureNewPassword, initInvites, inviteButton, openInvitation, resetButton, redeemTemporary, isTemporary } from "./recovery.js?v=20261228-12";
 
 const activityIcon = setupIllustrations();
 const auth = getAuth();

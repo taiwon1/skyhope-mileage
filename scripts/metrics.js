@@ -1,4 +1,4 @@
-import { app } from "./firebase.js?v=20261228-11";
+import { app } from "./firebase.js?v=20261228-12";
 
 // Only fixed operation names and numeric measurements enter storage.
 const tasks={
@@ -40,6 +40,8 @@ function sharingEnabled(){
 function syncSharing(){
   const enabled=sharingEnabled();
   if(perf)perf.dataCollectionEnabled=enabled;
+  // Keep the saved choice visible after the login form resets.
+  $("login").defaultChecked=enabled;
   $("share").checked=$("login").checked=enabled;
 }
 async function share(id,start,ms,failed,count,retry){

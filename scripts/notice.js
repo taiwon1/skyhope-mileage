@@ -9,19 +9,19 @@
  *   recordDate   (새친구 — 활동기록 날짜, "YYYY-MM-DD")
  */
 
-import { db } from "./firebase.js?v=20261228-11";
+import { db } from "./firebase.js?v=20261228-12";
 import {
   collection, addDoc, deleteDoc, doc,
   onSnapshot, orderBy, query, serverTimestamp,
   setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261228-11";
+import { showAlert, escapeHTML, validName, validDate, toLocalDate, listenerError } from "./utils.js?v=20261228-12";
 
 function noticeText(value) {
   return escapeHTML(value).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu, "").trim();
 }
-import { recordList } from "./records.js?v=20261228-11";
-import { studentList } from "./students.js?v=20261228-11";
+import { recordList } from "./records.js?v=20261228-12";
+import { studentList } from "./students.js?v=20261228-12";
 
 let noticeList = null;
 let newcomerPage = 1;
